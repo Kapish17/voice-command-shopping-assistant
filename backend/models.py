@@ -1,0 +1,55 @@
+"""Pydantic request/response models for the API."""
+
+from typing import List, Optional
+
+from pydantic import BaseModel, Field
+
+
+class Product(BaseModel):
+    id: int
+    name: str
+    category: str
+    brand: str = ""
+    size: str = ""
+    unit: str = "piece"
+    price: float = 0
+    available: bool = True
+    season: str = "all"
+    on_sale: bool = False
+    substitutes: List[str] = []
+
+
+class ShoppingListItem(BaseModel):
+    id: int
+    product_id: Optional[int] = None
+    name: str
+    category: str
+    quantity: float
+    unit: str
+    completed: bool
+    created_at: str
+    updated_at: str
+
+
+class ShoppingListItemCreate(BaseModel):
+    """Add an item either by catalog product id or by free-text name."""
+
+    product_id: Optional[int] = None
+    name: Optional[str] = Field(default=None, max_length=100)
+    quantity: float = Field(default=1, gt=0, le=999)
+    unit: Optional[str] = Field(default=None, max_length=20)
+    category: Optional[str] = Field(default=None, max_length=50)
+
+
+class ShoppingListItemUpdate(BaseModel):
+    """Partial update. Every field is optional; at least one must be supplied."""
+
+    quantity: Optional[float] = Field(default=None, gt=0, le=999)
+    unit: Optional[str] = Field(default=None, max_length=20)
+    completed: Optional[bool] = None
+
+
+class HealthResponse(BaseModel):
+    status: str
+    database: str
+    product_count: int

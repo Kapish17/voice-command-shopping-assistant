@@ -106,15 +106,47 @@ This project is being developed as a technical assessment.
 
 ## Setup
 
-_To be added._
+Requirements: Python 3.10+ and Node.js 18+.
+
+**Backend** (from the `backend` folder):
+
+```bash
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+```
+
+The SQLite database is created and the product catalog is seeded automatically on
+first start.
+
+**Frontend** (from the `frontend` folder, in a second terminal):
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The Vite dev server proxies `/api` to the backend on
+port 8000.
 
 ## Usage
 
-_To be added._
+The current build supports typed interaction: add an item by name and quantity,
+add products from the catalog, change quantities, mark items as bought, and
+remove them. Items are grouped by category automatically. Voice input is not
+implemented yet.
 
 ## API
 
-_To be added._
+| Method | Endpoint                   | Purpose                                  |
+| ------ | -------------------------- | ---------------------------------------- |
+| GET    | `/api/health`              | Service and database status              |
+| GET    | `/api/products`            | List products (`search`, `category`)     |
+| GET    | `/api/products/{id}`       | Single product                           |
+| GET    | `/api/categories`          | Distinct catalog categories              |
+| GET    | `/api/shopping-list`       | Current shopping list                    |
+| POST   | `/api/shopping-list`       | Add an item by product id or by name     |
+| PATCH  | `/api/shopping-list/{id}`  | Update quantity, unit or completed state |
+| DELETE | `/api/shopping-list/{id}`  | Remove an item                           |
 
 ## Deployment
 

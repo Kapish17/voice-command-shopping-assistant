@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useState } from "react";
+import * as api from "./api.js";
+import AddItemForm from "./components/AddItemForm.jsx";
+import ErrorBanner from "./components/ErrorBanner.jsx";
+import ProductCatalog from "./components/ProductCatalog.jsx";
+import ShoppingList from "./components/ShoppingList.jsx";
+
+export default function App() {
+  const [items, setItems] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+
+  const [listLoading, setListLoading] = useState(true);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const [busyItemIds, setBusyItemIds] = useState([]);
+  const [error, setError] = useState("");
+
+  const setItemBusy = (id, busy) =>
+    setBusyItemIds((current) =>
+      busy ? [...current, id] : current.filter((busyId) => busyId !== id)
+    );
+
+  const loadShoppingList = useCallback(async () => {
+    setListLoading(true);
+    try {
+      setItems(await api.getShoppingList());
+      setError("");
+    } catch (loadError) {
+      setError(loadError.message);
+    } finally {
+      setListLoading(false);
+    }
+  }, []);
+
+  // Load the shopping list and the category filter options once on mount.
+  useEffect(() => {
+    loadShoppingList();
+    api.getCategories().then(setCategories).catch(() => setCategories([]));
+  }, [loadShoppingList]);
+
+  // Reload the catalog whenever the search text or category filter changes.
+  // The short delay keeps typing from firing a request per keystroke.
+  useEffect(() => {
+    let cancelled = false;
+    setProductsLoading(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const result = await api.getProducts({ search, category });
+        if (!cancelled) {
+          setProducts(result);
+          setError("");
+        }
+      } catch (loadError) {
+        if (!cancelled) setError(loadError.message);
+      } finally {
+        if (!cancelled) setProductsLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [search, category]);
+
+  /**
+   * Single entry point for adding an item, used by both the typed form and the
+   * catalog buttons. Later phases will route recognised voice commands here.
+   */
+  const addItem = async (payload) => {
+    setAdding(true);
+    try {
+      await api.addShoppingListItem(payload);
+      await loadShoppingList();
+      setError("");
+      return true;
+    } catch (addError) {
+      setError(addError.message);
+      return false;
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const updateItem = async (id, changes) => {
+    setItemBusy(id, true);
+    try {
+      const updated = await api.updateShoppingListItem(id, changes);
+      setItems((current) => current.map((item) => (item.id === id ? updated : item)));
+      setError("");
+    } catch (updateError) {
+      setError(updateError.message);
+    } finally {
+      setItemBusy(id, false);
+    }
+  };
+
+  const deleteItem = async (id) => {
+    setItemBusy(id, true);
+    try {
+      await api.deleteShoppingListItem(id);
+      setItems((current) => current.filter((item) => item.id !== id));
+      setError("");
+    } catch (deleteError) {
+      setError(deleteError.message);
+    } finally {
+      setItemBusy(id, false);
+    }
+  };
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <h1>Voice Command Shopping Assistant</h1>
+        <p className="subtitle">Shopping list and product catalog</p>
+      </header>
+
+      <ErrorBanner message={error} onDismiss={() => setError("")} />
+
+      <AddItemForm onAdd={addItem} adding={adding} />
+
+      <ShoppingList
+        items={items}
+        loading={listLoading}
+        busyItemIds={busyItemIds}
+        onUpdate={updateItem}
+        onDelete={deleteItem}
+      />
+
+      <ProductCatalog
+        products={products}
+        categories={categories}
+        loading={productsLoading}
+        search={search}
+        category={category}
+        adding={adding}
+        onSearchChange={setSearch}
+        onCategoryChange={setCategory}
+        onAdd={addItem}
+      />
+    </div>
+  );
+}
