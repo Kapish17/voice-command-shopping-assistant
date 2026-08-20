@@ -55,6 +55,16 @@ class CommandRequest(BaseModel):
     text: str = Field(min_length=1, max_length=200)
 
 
+class SearchFilters(BaseModel):
+    """Filters understood from a search command, echoed back for the UI."""
+
+    query: Optional[str] = None
+    brand: Optional[str] = None
+    size: Optional[str] = None
+    min_price: Optional[float] = None
+    max_price: Optional[float] = None
+
+
 class CommandResponse(BaseModel):
     """What the assistant understood, what it did, and the resulting list."""
 
@@ -67,6 +77,8 @@ class CommandResponse(BaseModel):
     success: bool
     message: str
     items: List[ShoppingListItem] = []
+    filters: Optional[SearchFilters] = None
+    results: List[Product] = []
 
 
 class HealthResponse(BaseModel):

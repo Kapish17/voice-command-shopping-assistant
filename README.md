@@ -135,6 +135,11 @@ below it — both go through the same parser. Examples: "Add milk", "I want to b
 2 bottles of water", "Change milk quantity to 3", "Remove milk from my list",
 "Show my shopping list", "Clear my list".
 
+Products can also be searched by voice, with brand, size and price filters:
+"Find toothpaste", "Find Colgate toothpaste under 300", "Find 100g toothpaste",
+"Find toothpaste between 200 and 500", "Find organic apples". Results appear as
+cards that can be added straight to the list.
+
 The list can also be managed directly: add an item by name and quantity, add
 products from the catalog, change quantities, mark items as bought, and remove
 them. Items are grouped by category automatically.
@@ -149,6 +154,7 @@ provides the same functionality.
 | ------ | -------------------------- | ---------------------------------------- |
 | GET    | `/api/health`              | Service and database status              |
 | GET    | `/api/products`            | List products (`search`, `category`)     |
+| GET    | `/api/products/search`     | Filter by query, brand, size, price range |
 | GET    | `/api/products/{id}`       | Single product                           |
 | GET    | `/api/categories`          | Distinct catalog categories              |
 | GET    | `/api/shopping-list`       | Current shopping list                    |

@@ -95,6 +95,63 @@ def get_product(product_id: int) -> Product:
     return _row_to_product(row)
 
 
+def search_products(
+    query: Optional[str] = None,
+    brand: Optional[str] = None,
+    size: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    category: Optional[str] = None,
+    limit: int = 20,
+) -> List[Product]:
+    """Filter the catalog. Every argument is optional and combines with AND.
+
+    Query words are matched individually against name, brand and category, so
+    "organic apples" and "colgate toothpaste" both work without word order
+    mattering.
+    """
+    sql = "SELECT * FROM products"
+    conditions: List[str] = []
+    params: List[object] = []
+
+    for word in (query or "").split():
+        conditions.append("(name || ' ' || brand || ' ' || category) LIKE ?")
+        params.append(f"%{word}%")
+
+    if brand:
+        conditions.append("lower(brand) = lower(?)")
+        params.append(brand)
+    if size:
+        conditions.append("lower(replace(size, '  ', ' ')) = lower(?)")
+        params.append(size)
+    if min_price is not None:
+        conditions.append("price >= ?")
+        params.append(min_price)
+    if max_price is not None:
+        conditions.append("price <= ?")
+        params.append(max_price)
+    if category:
+        conditions.append("lower(category) = lower(?)")
+        params.append(category)
+
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+    sql += " ORDER BY available DESC, price ASC LIMIT ?"
+    params.append(max(1, min(limit, 50)))
+
+    with get_connection() as connection:
+        rows = connection.execute(sql, params).fetchall()
+    return [_row_to_product(row) for row in rows]
+
+
+def brand_names() -> List[str]:
+    with get_connection() as connection:
+        rows = connection.execute(
+            "SELECT DISTINCT brand FROM products WHERE brand <> '' ORDER BY brand"
+        ).fetchall()
+    return [row["brand"] for row in rows]
+
+
 def list_categories() -> List[str]:
     with get_connection() as connection:
         rows = connection.execute(

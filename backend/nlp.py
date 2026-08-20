@@ -94,12 +94,80 @@ TRAILING_NOISE = re.compile(
     r"\s+(?:to|on|in|from|off)\s+(?:my|the)?\s*(?:shopping\s+)?(?:list|cart)$"
 )
 
+# Product search. Checked after SHOW_LIST so that "show my list" stays a list
+# command while "show me toothpaste" becomes a search.
+SEARCH_PATTERNS = [
+    r"^(?:find|search|look)\s+(?:for\s+)?(?:me\s+)?(?P<obj>.+)$",
+    r"^show\s+(?:me\s+)?(?P<obj>.+)$",
+    r"^(?:do you have|have you got)\s+(?:any\s+)?(?P<obj>.+)$",
+    r"^(?:is|are)\s+there\s+(?:any\s+)?(?P<obj>.+)$",
+]
+
+# Money written as '₹300', 'rs 300', '300 rupees' or plain '300'.
+_PRICE = r"(?:₹|rs\.?|inr|\$)?\s*(\d+(?:\.\d+)?)\s*(?:rupees?|rs\.?|inr|dollars?)?"
+
+PRICE_RANGE_PATTERNS = [
+    rf"\bbetween\s+{_PRICE}\s+(?:and|to)\s+{_PRICE}",
+    rf"\bfrom\s+{_PRICE}\s+(?:to|and)\s+{_PRICE}",
+    rf"\bin\s+the\s+range\s+(?:of\s+)?{_PRICE}\s*(?:to|-|and)\s*{_PRICE}",
+]
+
+MAX_PRICE_PATTERNS = [
+    rf"\b(?:under|below|less than|lower than|cheaper than|within|upto|up to|at most|"
+    rf"not more than|max|maximum(?: of)?)\s+{_PRICE}",
+]
+
+MIN_PRICE_PATTERNS = [
+    rf"\b(?:over|above|more than|higher than|at least|starting (?:from|at)|"
+    rf"min|minimum(?: of)?)\s+{_PRICE}",
+]
+
+# '100g', '100 grams', '1 kg', '500 ml' -> normalised to '<number> <unit>'.
+SIZE_PATTERN = (
+    r"\b(\d+(?:\.\d+)?)\s*(kg|kilograms?|kilos?|kilogrammes?|gm|grams?|g|"
+    r"millilitres?|milliliters?|ml|litres?|liters?|l)\b"
+)
+
+SIZE_UNITS = {
+    "kg": "kg", "kilo": "kg", "kilos": "kg", "kilogram": "kg", "kilograms": "kg",
+    "kilogramme": "kg", "kilogrammes": "kg",
+    "g": "g", "gm": "g", "gram": "g", "grams": "g",
+    "ml": "ml", "millilitre": "ml", "millilitres": "ml",
+    "milliliter": "ml", "milliliters": "ml",
+    "l": "l", "litre": "l", "litres": "l", "liter": "l", "liters": "l",
+}
+
+# Comparison words left behind when no number followed them, e.g. a misheard
+# "toothpaste under abc". Removed so they are not treated as product words.
+DANGLING_COMPARISON = re.compile(
+    r"\b(?:under|below|over|above|between|upto|up to|at most|at least|less than|"
+    r"more than|cheaper than|within|max|maximum|min|minimum)\b"
+)
+
+# Words that add nothing once the filters have been pulled out.
+SEARCH_NOISE = re.compile(
+    r"\b(?:some|any|the|a|an|please|products?|items?|in|size|priced?|cost(?:ing)?|"
+    r"for|available|options?)\b"
+)
+
 INTENT_ADD = "ADD_ITEM"
 INTENT_REMOVE = "REMOVE_ITEM"
 INTENT_UPDATE = "UPDATE_ITEM"
 INTENT_SHOW = "SHOW_LIST"
 INTENT_CLEAR = "CLEAR_LIST"
+INTENT_SEARCH = "SEARCH_PRODUCT"
 INTENT_UNKNOWN = "UNKNOWN"
+
+
+@dataclass
+class SearchFilters:
+    """Filters pulled out of a search command. All fields are optional."""
+
+    query: Optional[str] = None
+    brand: Optional[str] = None
+    size: Optional[str] = None
+    min_price: Optional[float] = None
+    max_price: Optional[float] = None
 
 
 @dataclass
@@ -109,6 +177,7 @@ class ParsedCommand:
     item: Optional[str] = None
     quantity: Optional[float] = None
     unit: Optional[str] = None
+    filters: Optional[SearchFilters] = None
     matches: Dict[str, str] = field(default_factory=dict)
 
 
@@ -183,6 +252,85 @@ def extract_entities(phrase: str) -> Dict[str, Optional[object]]:
 
 
 # --------------------------------------------------------------------------- #
+# Search filters
+# --------------------------------------------------------------------------- #
+
+def _normalise_size(number: str, unit: str) -> str:
+    value = float(number)
+    amount = str(int(value)) if value.is_integer() else str(value)
+    return f"{amount} {SIZE_UNITS.get(unit, unit)}"
+
+
+def extract_search_filters(phrase: str) -> SearchFilters:
+    """Pull price, size and remaining query text out of a search phrase.
+
+    Each filter is removed from the phrase as it is recognised, so whatever is
+    left over is the product text ("colgate toothpaste", "organic apples").
+    """
+    text = phrase.strip()
+    filters = SearchFilters()
+
+    # A range must be read before 'from X' is mistaken for a minimum price.
+    for pattern in PRICE_RANGE_PATTERNS:
+        match = re.search(pattern, text)
+        if match:
+            low, high = float(match.group(1)), float(match.group(2))
+            filters.min_price, filters.max_price = min(low, high), max(low, high)
+            text = text[: match.start()] + " " + text[match.end() :]
+            break
+
+    if filters.max_price is None:
+        for pattern in MAX_PRICE_PATTERNS:
+            match = re.search(pattern, text)
+            if match:
+                filters.max_price = float(match.group(1))
+                text = text[: match.start()] + " " + text[match.end() :]
+                break
+
+    if filters.min_price is None:
+        for pattern in MIN_PRICE_PATTERNS:
+            match = re.search(pattern, text)
+            if match:
+                filters.min_price = float(match.group(1))
+                text = text[: match.start()] + " " + text[match.end() :]
+                break
+
+    size_match = re.search(SIZE_PATTERN, text)
+    if size_match:
+        filters.size = _normalise_size(size_match.group(1), size_match.group(2))
+        text = text[: size_match.start()] + " " + text[size_match.end() :]
+
+    remainder = DANGLING_COMPARISON.sub(" ", text)
+    remainder = SEARCH_NOISE.sub(" ", remainder)
+    remainder = re.sub(r"\s+", " ", remainder).strip(" .,-")
+    filters.query = remainder or None
+    return filters
+
+
+def extract_brand(query: Optional[str], known_brands: List[str]) -> tuple:
+    """Split a brand name out of the query text.
+
+    The catalog supplies the brand vocabulary, so this stays a pure function:
+    it never reads the database itself.
+    """
+    if not query:
+        return None, query
+
+    normalised = normalise(query)
+    # Longest brand first, so 'Organic Harvest' wins over a shorter substring.
+    for brand in sorted(known_brands, key=len, reverse=True):
+        brand_key = normalise(brand)
+        if not brand_key:
+            continue
+        pattern = rf"(?<!\w){re.escape(brand_key)}(?!\w)"
+        if re.search(pattern, normalised):
+            remainder = re.sub(pattern, " ", normalised)
+            remainder = re.sub(r"\s+", " ", remainder).strip()
+            return brand, remainder or None
+    return None, query
+
+
+# --------------------------------------------------------------------------- #
 # Intent detection
 # --------------------------------------------------------------------------- #
 
@@ -199,6 +347,13 @@ def parse_command(text: str) -> ParsedCommand:
     for pattern in SHOW_PATTERNS:
         if re.search(pattern, normalised):
             return ParsedCommand(intent=INTENT_SHOW, text=text)
+
+    for pattern in SEARCH_PATTERNS:
+        match = re.match(pattern, normalised)
+        if match:
+            filters = extract_search_filters(match.group("obj"))
+            if filters.query or filters.max_price or filters.min_price or filters.size:
+                return ParsedCommand(intent=INTENT_SEARCH, text=text, filters=filters)
 
     for pattern in UPDATE_PATTERNS:
         match = re.match(pattern, normalised)

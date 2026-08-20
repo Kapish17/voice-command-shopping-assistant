@@ -12,7 +12,12 @@ from typing import Optional
 
 import nlp
 import services
-from models import CommandResponse, ShoppingListItemCreate, ShoppingListItemUpdate
+from models import (
+    CommandResponse,
+    SearchFilters,
+    ShoppingListItemCreate,
+    ShoppingListItemUpdate,
+)
 
 
 # Units that never take a plural 's': measures and 'dozen'.
@@ -59,6 +64,7 @@ def process_command(text: str) -> CommandResponse:
         nlp.INTENT_UPDATE: _handle_update,
         nlp.INTENT_SHOW: _handle_show,
         nlp.INTENT_CLEAR: _handle_clear,
+        nlp.INTENT_SEARCH: _handle_search,
     }.get(parsed.intent)
 
     if handler is not None:
@@ -165,6 +171,74 @@ def _handle_show(parsed, result: CommandResponse) -> None:
         result.message = "On your list: " + ", ".join(_describe(item) for item in pending) + "."
         if not pending:
             result.message = "Everything on your list is already ticked off."
+
+
+def _describe_filters(filters: SearchFilters) -> str:
+    """Summarise the active filters for the confirmation line."""
+    parts = []
+    if filters.query:
+        parts.append(f"“{filters.query}”")
+    if filters.brand:
+        parts.append(f"brand {filters.brand}")
+    if filters.size:
+        parts.append(f"size {filters.size}")
+    if filters.min_price is not None and filters.max_price is not None:
+        parts.append(f"₹{_format_quantity(filters.min_price)}–₹{_format_quantity(filters.max_price)}")
+    elif filters.max_price is not None:
+        parts.append(f"under ₹{_format_quantity(filters.max_price)}")
+    elif filters.min_price is not None:
+        parts.append(f"over ₹{_format_quantity(filters.min_price)}")
+    return ", ".join(parts)
+
+
+def _handle_search(parsed, result: CommandResponse) -> None:
+    parsed_filters = parsed.filters
+    brand, query = nlp.extract_brand(parsed_filters.query, services.brand_names())
+
+    filters = SearchFilters(
+        query=query,
+        brand=brand,
+        size=parsed_filters.size,
+        min_price=parsed_filters.min_price,
+        max_price=parsed_filters.max_price,
+    )
+    result.filters = filters
+
+    matches = services.search_products(
+        query=filters.query,
+        brand=filters.brand,
+        size=filters.size,
+        min_price=filters.min_price,
+        max_price=filters.max_price,
+    )
+
+    # A misheard or unusual product name still deserves results, so fall back to
+    # the same fuzzy matcher the other intents use before giving up.
+    if not matches and filters.query:
+        closest = nlp.match_name(filters.query, services.product_names())
+        if closest:
+            matches = services.search_products(
+                query=closest,
+                brand=filters.brand,
+                size=filters.size,
+                min_price=filters.min_price,
+                max_price=filters.max_price,
+            )
+
+    result.results = matches
+    result.success = bool(matches)
+    summary = _describe_filters(filters)
+
+    if matches:
+        result.message = (
+            f"Found {len(matches)} product{'s' if len(matches) != 1 else ''}"
+            f"{f' for {summary}' if summary else ''}."
+        )
+    else:
+        result.message = (
+            f"No products found{f' for {summary}' if summary else ''}. "
+            "Try changing the brand, size or price range."
+        )
 
 
 def _handle_clear(parsed, result: CommandResponse) -> None:

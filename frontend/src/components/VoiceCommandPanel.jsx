@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatAmount } from "../format.js";
+import SearchResults from "./SearchResults.jsx";
 
 const INTENT_LABELS = {
   ADD_ITEM: "Add",
@@ -7,6 +8,7 @@ const INTENT_LABELS = {
   UPDATE_ITEM: "Update",
   SHOW_LIST: "Show list",
   CLEAR_LIST: "Clear list",
+  SEARCH_PRODUCT: "Search",
   UNKNOWN: "Not understood",
 };
 
@@ -34,6 +36,8 @@ export default function VoiceCommandPanel({
   onStart,
   onStop,
   onSubmitText,
+  onAddProduct,
+  adding,
 }) {
   const [typedCommand, setTypedCommand] = useState("");
   const processing = status === "processing";
@@ -92,6 +96,15 @@ export default function VoiceCommandPanel({
           <p className={result.success ? "outcome ok" : "outcome fail"}>
             {result.success ? "✓" : "✕"} {result.message}
           </p>
+
+          {result.intent === "SEARCH_PRODUCT" && (
+            <SearchResults
+              results={result.results || []}
+              filters={result.filters}
+              adding={adding}
+              onAdd={onAddProduct}
+            />
+          )}
         </div>
       )}
 

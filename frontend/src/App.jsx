@@ -189,6 +189,8 @@ export default function App() {
         onStart={startListening}
         onStop={stop}
         onSubmitText={runCommand}
+        onAddProduct={addItem}
+        adding={adding}
       />
 
       <AddItemForm onAdd={addItem} adding={adding} />

@@ -107,6 +107,31 @@ def get_products(
     return services.list_products(search=search, category=category)
 
 
+@app.get("/api/products/search", response_model=List[Product])
+def search_products(
+    query: Optional[str] = Query(default=None, max_length=100),
+    brand: Optional[str] = Query(default=None, max_length=50),
+    size: Optional[str] = Query(default=None, max_length=20),
+    min_price: Optional[float] = Query(default=None, ge=0),
+    max_price: Optional[float] = Query(default=None, ge=0),
+    category: Optional[str] = Query(default=None, max_length=50),
+    limit: int = Query(default=20, ge=1, le=50),
+):
+    """Filtered catalog search. Declared before /api/products/{product_id} so
+    that the literal path 'search' is not read as a product id."""
+    if min_price is not None and max_price is not None and min_price > max_price:
+        min_price, max_price = max_price, min_price
+    return services.search_products(
+        query=query,
+        brand=brand,
+        size=size,
+        min_price=min_price,
+        max_price=max_price,
+        category=category,
+        limit=limit,
+    )
+
+
 @app.get("/api/products/{product_id}", response_model=Product)
 def get_product(product_id: int):
     return services.get_product(product_id)
