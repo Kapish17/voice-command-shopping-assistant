@@ -9,6 +9,7 @@ import sqlite3
 from contextlib import asynccontextmanager
 from typing import List, Optional
 
+import commands
 import services
 from database import init_db
 from fastapi import FastAPI, Query, Request, status
@@ -16,6 +17,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from models import (
+    CommandRequest,
+    CommandResponse,
     HealthResponse,
     Product,
     ShoppingListItem,
@@ -74,6 +77,15 @@ async def handle_database_error(request: Request, error: sqlite3.Error):
     )
 
 
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, error: Exception):
+    """Last resort: answer with JSON the frontend can display, never a bare 500."""
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Something went wrong. Please try again."},
+    )
+
+
 # --------------------------------------------------------------------------- #
 # Health
 # --------------------------------------------------------------------------- #
@@ -128,3 +140,17 @@ def patch_shopping_list_item(item_id: int, payload: ShoppingListItemUpdate):
 def remove_shopping_list_item(item_id: int):
     services.delete_item(item_id)
     return None
+
+
+# --------------------------------------------------------------------------- #
+# Voice / typed commands
+# --------------------------------------------------------------------------- #
+
+@app.post("/api/commands", response_model=CommandResponse)
+def process_command(payload: CommandRequest):
+    """Interpret a spoken or typed command and apply it to the shopping list.
+
+    Voice and typed input share this single endpoint, so both go through the
+    same parser and the same shopping-list services.
+    """
+    return commands.process_command(payload.text)

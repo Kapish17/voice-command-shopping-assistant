@@ -4,6 +4,8 @@ import AddItemForm from "./components/AddItemForm.jsx";
 import ErrorBanner from "./components/ErrorBanner.jsx";
 import ProductCatalog from "./components/ProductCatalog.jsx";
 import ShoppingList from "./components/ShoppingList.jsx";
+import VoiceCommandPanel from "./components/VoiceCommandPanel.jsx";
+import useSpeechRecognition from "./hooks/useSpeechRecognition.js";
 
 export default function App() {
   const [items, setItems] = useState([]);
@@ -18,6 +20,12 @@ export default function App() {
   const [adding, setAdding] = useState(false);
   const [busyItemIds, setBusyItemIds] = useState([]);
   const [error, setError] = useState("");
+
+  // Voice / command state.
+  const [commandStatus, setCommandStatus] = useState("idle");
+  const [transcript, setTranscript] = useState("");
+  const [commandResult, setCommandResult] = useState(null);
+  const [voiceError, setVoiceError] = useState("");
 
   const setItemBusy = (id, busy) =>
     setBusyItemIds((current) =>
@@ -113,14 +121,75 @@ export default function App() {
     }
   };
 
+  /**
+   * The single command pipeline. Voice transcripts and typed commands both end
+   * up here, so they share one parser, one set of services and one confirmation.
+   */
+  const runCommand = async (text) => {
+    setTranscript(text);
+    setCommandResult(null);
+    setVoiceError("");
+    setCommandStatus("processing");
+
+    try {
+      const response = await api.processCommand(text);
+      setCommandResult(response);
+      setItems(response.items);
+      setCommandStatus(response.success ? "success" : "error");
+      setError("");
+      return response.success;
+    } catch (commandError) {
+      setCommandStatus("error");
+      setVoiceError(commandError.message);
+      return false;
+    }
+  };
+
+  const handleSpeechError = (message) => {
+    setVoiceError(message);
+    setCommandStatus("error");
+  };
+
+  const { supported, listening, interimTranscript, start, stop } = useSpeechRecognition({
+    onResult: runCommand,
+    onError: handleSpeechError,
+  });
+
+  const startListening = () => {
+    setVoiceError("");
+    setCommandResult(null);
+    setTranscript("");
+    setCommandStatus("listening");
+    start();
+  };
+
+  // The recogniser reports the end of a session itself; keep the UI honest if
+  // listening stops without producing a transcript.
+  useEffect(() => {
+    if (!listening && commandStatus === "listening") setCommandStatus("idle");
+  }, [listening, commandStatus]);
+
   return (
     <div className="app">
       <header className="app-header">
         <h1>Voice Command Shopping Assistant</h1>
-        <p className="subtitle">Shopping list and product catalog</p>
+        <p className="subtitle">Speak or type a command to manage your shopping list</p>
       </header>
 
       <ErrorBanner message={error} onDismiss={() => setError("")} />
+
+      <VoiceCommandPanel
+        supported={supported}
+        listening={listening}
+        status={commandStatus}
+        interimTranscript={interimTranscript}
+        transcript={transcript}
+        result={commandResult}
+        voiceError={voiceError}
+        onStart={startListening}
+        onStop={stop}
+        onSubmitText={runCommand}
+      />
 
       <AddItemForm onAdd={addItem} adding={adding} />
 

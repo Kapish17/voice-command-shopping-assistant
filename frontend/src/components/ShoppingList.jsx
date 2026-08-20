@@ -1,6 +1,4 @@
-function formatQuantity(quantity) {
-  return Number.isInteger(quantity) ? String(quantity) : quantity.toFixed(2).replace(/0+$/, "");
-}
+import { formatAmount } from "../format.js";
 
 function groupByCategory(items) {
   const groups = new Map();
@@ -40,9 +38,7 @@ function ShoppingListRow({ item, busy, onUpdate, onDelete }) {
         >
           −
         </button>
-        <span className="quantity-value">
-          {formatQuantity(item.quantity)} {item.unit}
-        </span>
+        <span className="quantity-value">{formatAmount(item.quantity, item.unit)}</span>
         <button
           type="button"
           disabled={busy}

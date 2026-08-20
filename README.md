@@ -130,10 +130,18 @@ port 8000.
 
 ## Usage
 
-The current build supports typed interaction: add an item by name and quantity,
-add products from the catalog, change quantities, mark items as bought, and
-remove them. Items are grouped by category automatically. Voice input is not
-implemented yet.
+Press the microphone and speak a command, or type the same command in the box
+below it — both go through the same parser. Examples: "Add milk", "I want to buy
+2 bottles of water", "Change milk quantity to 3", "Remove milk from my list",
+"Show my shopping list", "Clear my list".
+
+The list can also be managed directly: add an item by name and quantity, add
+products from the catalog, change quantities, mark items as bought, and remove
+them. Items are grouped by category automatically.
+
+Voice input uses the browser's Web Speech API and works in Chrome and Edge.
+Firefox does not support it; in any browser without it, the typed command box
+provides the same functionality.
 
 ## API
 
@@ -147,6 +155,7 @@ implemented yet.
 | POST   | `/api/shopping-list`       | Add an item by product id or by name     |
 | PATCH  | `/api/shopping-list/{id}`  | Update quantity, unit or completed state |
 | DELETE | `/api/shopping-list/{id}`  | Remove an item                           |
+| POST   | `/api/commands`            | Interpret and run a voice or typed command |
 
 ## Deployment
 

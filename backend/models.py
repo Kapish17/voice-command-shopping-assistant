@@ -49,6 +49,26 @@ class ShoppingListItemUpdate(BaseModel):
     completed: Optional[bool] = None
 
 
+class CommandRequest(BaseModel):
+    """A voice transcript or a typed command."""
+
+    text: str = Field(min_length=1, max_length=200)
+
+
+class CommandResponse(BaseModel):
+    """What the assistant understood, what it did, and the resulting list."""
+
+    transcript: str
+    intent: str
+    item: Optional[str] = None
+    quantity: Optional[float] = None
+    unit: Optional[str] = None
+    matched_product: Optional[str] = None
+    success: bool
+    message: str
+    items: List[ShoppingListItem] = []
+
+
 class HealthResponse(BaseModel):
     status: str
     database: str

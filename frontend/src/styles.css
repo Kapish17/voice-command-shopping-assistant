@@ -234,6 +234,124 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+/* Voice panel ------------------------------------------------------------- */
+
+.mic-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 12px;
+}
+
+.mic-button {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  line-height: 1;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mic-button.listening {
+  background: var(--danger);
+  border-color: var(--danger);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(185, 28, 28, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-button.listening {
+    animation: none;
+  }
+}
+
+.voice-status {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.voice-status.status-listening {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.voice-status.status-success {
+  color: #15803d;
+}
+
+.interim {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-style: italic;
+  text-align: center;
+}
+
+.block-label {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.transcript-block,
+.understood-block {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+
+.transcript {
+  margin: 2px 0 0;
+  font-size: 1.02rem;
+}
+
+.understood {
+  margin: 2px 0 6px;
+}
+
+.outcome {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+}
+
+.outcome.ok {
+  color: #15803d;
+}
+
+.outcome.fail {
+  color: var(--danger);
+}
+
+.unsupported {
+  text-align: center;
+}
+
+.command-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.command-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* Errors ------------------------------------------------------------------ */
 
 .error-banner {

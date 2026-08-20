@@ -13,6 +13,11 @@ from models import Product, ShoppingListItem, ShoppingListItemCreate, ShoppingLi
 DEFAULT_CATEGORY = "Other"
 DEFAULT_UNIT = "piece"
 
+# Units that measure bulk rather than count. A product sold by weight or volume
+# still gets counted in pieces when the user does not say a unit: "add 5 apples"
+# means five apples, not five kilograms.
+BULK_UNITS = {"kg", "g", "l", "ml"}
+
 
 class ServiceError(Exception):
     """Domain error carrying the HTTP status the API should return."""
@@ -148,6 +153,8 @@ def add_item(payload: ShoppingListItemCreate) -> ShoppingListItem:
             name = product_row["name"]
             category = payload.category or product_row["category"]
             unit = payload.unit or product_row["unit"] or DEFAULT_UNIT
+            if not payload.unit and unit in BULK_UNITS:
+                unit = DEFAULT_UNIT
             product_id = product_row["id"]
         else:
             name = payload.name.strip().title()
@@ -250,6 +257,33 @@ def _record_purchase(connection, item_row) -> None:
             _now(),
         ),
     )
+
+
+def find_item_by_name(name: str) -> Optional[ShoppingListItem]:
+    """Return the first uncompleted list item with this exact name."""
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT * FROM shopping_list_items
+            WHERE lower(name) = lower(?)
+            ORDER BY completed LIMIT 1
+            """,
+            (name,),
+        ).fetchone()
+    return _row_to_item(row) if row else None
+
+
+def clear_list() -> int:
+    """Remove every item from the shopping list and return how many were removed."""
+    with get_connection() as connection:
+        cursor = connection.execute("DELETE FROM shopping_list_items")
+        return cursor.rowcount
+
+
+def product_names() -> List[str]:
+    with get_connection() as connection:
+        rows = connection.execute("SELECT name FROM products ORDER BY name").fetchall()
+    return [row["name"] for row in rows]
 
 
 def count_products() -> int:

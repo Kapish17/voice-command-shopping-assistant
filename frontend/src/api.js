@@ -71,6 +71,14 @@ export function updateShoppingListItem(id, changes) {
   });
 }
 
+/** Send a voice transcript or typed command to the NLP endpoint. */
+export function processCommand(text) {
+  return request("/commands", {
+    method: "POST",
+    body: JSON.stringify({ text }),
+  });
+}
+
 export function deleteShoppingListItem(id) {
   return request(`/shopping-list/${id}`, { method: "DELETE" });
 }
