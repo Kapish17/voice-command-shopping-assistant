@@ -148,9 +148,27 @@ The list can also be managed directly: add an item by name and quantity, add
 products from the catalog, change quantities, mark items as bought, and remove
 them. Items are grouped by category automatically.
 
+### Languages
+
+A language selector switches speech recognition between **English (en-IN)** and
+**Hindi (hi-IN)**. Hindi commands are rewritten into the equivalent English
+command and then go through the same parser, intents and services:
+
+```
+"दो बोतल पानी जोड़ो"  →  "add 2 bottle water"  →  ADD_ITEM / water / 2 / bottle
+```
+
+Examples that work: `दूध जोड़ो`, `पांच सेब जोड़ो`, `दूध हटाओ`,
+`दूध की मात्रा 3 कर दो`, `मेरी सूची दिखाओ`, `मेरी सूची खाली करो`,
+`300 रुपये से कम का टूथपेस्ट खोजो`, `मुझे क्या खरीदना चाहिए`.
+
+The rewrite is a dictionary lookup in `backend/hindi.py` — no translation API,
+no key, no model. The interface itself stays in English; only the commands are
+multilingual.
+
 Voice input uses the browser's Web Speech API and works in Chrome and Edge.
 Firefox does not support it; in any browser without it, the typed command box
-provides the same functionality.
+provides the same functionality in both languages.
 
 ## API
 

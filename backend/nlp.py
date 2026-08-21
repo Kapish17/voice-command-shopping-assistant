@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from difflib import get_close_matches
 from typing import Dict, List, Optional
 
+import hindi
+
 # --------------------------------------------------------------------------- #
 # Vocabulary
 # --------------------------------------------------------------------------- #
@@ -183,6 +185,8 @@ class SearchFilters:
 class ParsedCommand:
     intent: str
     text: str
+    language: str = "en"
+    normalised_text: Optional[str] = None
     item: Optional[str] = None
     quantity: Optional[float] = None
     unit: Optional[str] = None
@@ -209,7 +213,9 @@ def normalise(text: str) -> str:
     lowered = (text or "").lower().strip()
     for contraction, expansion in CONTRACTIONS.items():
         lowered = lowered.replace(contraction, expansion)
-    lowered = re.sub(r"[^\w\s.'-]", " ", lowered)
+    # Devanagari combining marks are not word characters, so the range is kept
+    # explicitly: without it "अचार" would lose its vowel signs.
+    lowered = re.sub(r"[^\w\s.'\-ऀ-ॿ]", " ", lowered)
     lowered = re.sub(r"\bplease\b", " ", lowered)
     return re.sub(r"\s+", " ", lowered).strip()
 
@@ -344,8 +350,22 @@ def extract_brand(query: Optional[str], known_brands: List[str]) -> tuple:
 # --------------------------------------------------------------------------- #
 
 def parse_command(text: str) -> ParsedCommand:
-    """Turn a raw transcript into a structured command."""
-    normalised = normalise(text)
+    """Turn a raw transcript into a structured command, in English or Hindi.
+
+    Hindi is rewritten as the equivalent English command first, so both
+    languages share one parser, one set of intents and one set of services.
+    """
+    if hindi.contains_hindi(text):
+        english = hindi.to_english_command(text)
+        parsed = _parse(text, normalise(english))
+        parsed.language = "hi"
+        parsed.normalised_text = english or None
+        return parsed
+    return _parse(text, normalise(text))
+
+
+def _parse(text: str, normalised: str) -> ParsedCommand:
+    """Match the normalised English text against the intent patterns."""
     if not normalised:
         return ParsedCommand(intent=INTENT_UNKNOWN, text=text)
 

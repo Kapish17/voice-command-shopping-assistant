@@ -26,7 +26,9 @@ export default function App() {
   const [listVersion, setListVersion] = useState(0);
   const listChanged = () => setListVersion((version) => version + 1);
 
-  // Voice / command state.
+  // Voice / command state. Indian English and Hindi are the two recognition
+  // languages; both end up in the same command pipeline.
+  const [language, setLanguage] = useState("en-IN");
   const [commandStatus, setCommandStatus] = useState("idle");
   const [transcript, setTranscript] = useState("");
   const [commandResult, setCommandResult] = useState(null);
@@ -162,6 +164,7 @@ export default function App() {
   const { supported, listening, interimTranscript, start, stop } = useSpeechRecognition({
     onResult: runCommand,
     onError: handleSpeechError,
+    language,
   });
 
   const startListening = () => {
@@ -182,7 +185,9 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <h1>Voice Command Shopping Assistant</h1>
-        <p className="subtitle">Speak or type a command to manage your shopping list</p>
+        <p className="subtitle">
+          Speak or type a command in English or Hindi to manage your shopping list
+        </p>
       </header>
 
       <ErrorBanner message={error} onDismiss={() => setError("")} />
@@ -191,6 +196,8 @@ export default function App() {
         supported={supported}
         listening={listening}
         status={commandStatus}
+        language={language}
+        onLanguageChange={setLanguage}
         interimTranscript={interimTranscript}
         transcript={transcript}
         result={commandResult}

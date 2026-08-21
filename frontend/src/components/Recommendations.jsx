@@ -15,6 +15,7 @@ export function RecommendationList({ recommendations, adding, onAdd }) {
           <span className="product-meta">
             {[product.brand, product.size].filter(Boolean).join(" · ")}
           </span>
+          {!product.available && <span className="unavailable-badge">Currently unavailable</span>}
 
           <ul className="reasons">
             {reasons.map((reason) => (

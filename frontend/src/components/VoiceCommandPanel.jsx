@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { formatAmount } from "../format.js";
+import { CURRENCY } from "../api.js";
 import SearchResults from "./SearchResults.jsx";
 import { RecommendationList } from "./Recommendations.jsx";
+
+export const LANGUAGES = [
+  { code: "en-IN", label: "English", short: "en" },
+  { code: "hi-IN", label: "हिंदी (Hindi)", short: "hi" },
+];
 
 const INTENT_LABELS = {
   ADD_ITEM: "Add",
@@ -10,27 +16,31 @@ const INTENT_LABELS = {
   SHOW_LIST: "Show list",
   CLEAR_LIST: "Clear list",
   SEARCH_PRODUCT: "Search",
-  RECOMMEND: "Suggestions",
+  RECOMMEND: "Show recommendations",
   UNKNOWN: "Not understood",
 };
 
+// Each state carries its own icon and colour class so the transition is
+// obvious without relying on colour alone.
 const STATUS_TEXT = {
-  idle: "Tap the microphone and say a command.",
-  listening: "Listening…",
-  processing: "Processing…",
-  success: "Done.",
-  error: "Something went wrong.",
+  idle: { icon: "🎙️", text: "Click the microphone and speak" },
+  listening: { icon: "🔴", text: "Listening…" },
+  processing: { icon: "🧠", text: "Processing…" },
+  success: { icon: "✓", text: "Command completed" },
+  error: { icon: "✕", text: "Could not complete that command" },
 };
 
 /**
- * Voice capture, live status, transcript, and the interpretation of the last
- * command. The typed box below sends text through the same pipeline, which
- * keeps the app usable in browsers without speech recognition.
+ * Voice capture, language choice, live status, transcript, interpretation and
+ * results. The typed box below sends text through the same pipeline, so the
+ * app stays fully usable in browsers without speech recognition.
  */
 export default function VoiceCommandPanel({
   supported,
   listening,
   status,
+  language,
+  onLanguageChange,
   interimTranscript,
   transcript,
   result,
@@ -43,6 +53,8 @@ export default function VoiceCommandPanel({
 }) {
   const [typedCommand, setTypedCommand] = useState("");
   const processing = status === "processing";
+  const isHindi = language.startsWith("hi");
+  const state = STATUS_TEXT[status] || STATUS_TEXT.idle;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -52,9 +64,46 @@ export default function VoiceCommandPanel({
     if (handled) setTypedCommand("");
   };
 
+  // Rows of the "I understood" block, built from whatever the command carried.
+  const interpretation = [];
+  if (result) {
+    interpretation.push(["Action", INTENT_LABELS[result.intent] || result.intent]);
+    if (result.item) interpretation.push(["Item", result.item]);
+    if (result.quantity) {
+      interpretation.push(["Quantity", formatAmount(result.quantity, result.unit)]);
+    }
+    const filters = result.filters;
+    if (filters?.query) interpretation.push(["Product", filters.query]);
+    if (filters?.brand) interpretation.push(["Brand", filters.brand]);
+    if (filters?.size) interpretation.push(["Size", filters.size]);
+    if (filters?.min_price != null && filters?.max_price != null) {
+      interpretation.push(["Price", `${CURRENCY}${filters.min_price} – ${CURRENCY}${filters.max_price}`]);
+    } else if (filters?.max_price != null) {
+      interpretation.push(["Maximum price", `${CURRENCY}${filters.max_price}`]);
+    } else if (filters?.min_price != null) {
+      interpretation.push(["Minimum price", `${CURRENCY}${filters.min_price}`]);
+    }
+  }
+
   return (
     <section className="card voice-panel">
-      <h2>Voice command</h2>
+      <div className="card-header">
+        <h2>Voice command</h2>
+        <div className="language-picker">
+          <label htmlFor="language">Language</label>
+          <select
+            id="language"
+            value={language}
+            onChange={(event) => onLanguageChange(event.target.value)}
+          >
+            {LANGUAGES.map(({ code, label }) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
 
       {supported ? (
         <div className="mic-area">
@@ -63,18 +112,19 @@ export default function VoiceCommandPanel({
             className={`mic-button ${listening ? "listening" : ""}`}
             onClick={listening ? onStop : onStart}
             disabled={processing}
+            aria-pressed={listening}
             aria-label={listening ? "Stop listening" : "Start voice command"}
           >
-            {listening ? "■" : "🎙"}
+            {listening ? "■" : "🎙️"}
           </button>
-          <p className={`voice-status status-${status}`} role="status">
-            {STATUS_TEXT[status]}
+          <p className={`voice-status status-${status}`} role="status" aria-live="polite">
+            <span aria-hidden="true">{state.icon}</span> {state.text}
           </p>
         </div>
       ) : (
         <p className="status unsupported">
-          Voice input is not supported in this browser. Please use a supported browser or type your
-          command below.
+          Voice input is not supported in this browser. Please use Chrome or Edge, or type your
+          command below — every feature works either way.
         </p>
       )}
 
@@ -82,21 +132,30 @@ export default function VoiceCommandPanel({
 
       {transcript && (
         <div className="transcript-block">
-          <span className="block-label">You said</span>
-          <p className="transcript">“{transcript}”</p>
+          <span className="block-label">{isHindi ? "आपने कहा · You said" : "You said"}</span>
+          <p className="transcript" lang={isHindi ? "hi" : "en"}>
+            “{transcript}”
+          </p>
+          {result?.understood_as && (
+            <p className="translated">Read as: “{result.understood_as}”</p>
+          )}
         </div>
       )}
 
       {result && (
         <div className="understood-block">
           <span className="block-label">I understood</span>
-          <p className="understood">
-            <strong>{INTENT_LABELS[result.intent] || result.intent}</strong>
-            {result.item ? ` · ${result.item}` : ""}
-            {result.quantity ? ` · ${formatAmount(result.quantity, result.unit)}` : ""}
-          </p>
+          <dl className="interpretation">
+            {interpretation.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+
           <p className={result.success ? "outcome ok" : "outcome fail"}>
-            {result.success ? "✓" : "✕"} {result.message}
+            <span aria-hidden="true">{result.success ? "✓" : "✕"}</span> {result.message}
           </p>
 
           {result.intent === "SEARCH_PRODUCT" && (
@@ -121,20 +180,30 @@ export default function VoiceCommandPanel({
 
       {voiceError && (
         <p className="outcome fail" role="alert">
-          ✕ {voiceError}
+          <span aria-hidden="true">✕</span> {voiceError}
         </p>
       )}
 
+      <div className="divider">
+        <span>or type the same command</span>
+      </div>
+
       <form className="command-form" onSubmit={handleSubmit}>
+        <label className="visually-hidden" htmlFor="typed-command">
+          Type a command
+        </label>
         <input
+          id="typed-command"
           type="text"
           value={typedCommand}
-          placeholder="Type a command, e.g. Add 2 bottles of water"
+          placeholder={
+            isHindi ? "जैसे: दो बोतल पानी जोड़ो" : "e.g. Add 2 bottles of water"
+          }
           aria-label="Type a command"
           onChange={(event) => setTypedCommand(event.target.value)}
         />
         <button type="submit" disabled={processing || !typedCommand.trim()}>
-          {processing ? "…" : "Process"}
+          {processing ? "Working…" : "Process"}
         </button>
       </form>
     </section>

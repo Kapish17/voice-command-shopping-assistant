@@ -7,8 +7,8 @@ function ProductRow({ product, adding, onAdd }) {
         <span className="item-name">{product.name}</span>
         <span className="product-meta">
           {[product.brand, product.size].filter(Boolean).join(" · ")}
-          {product.available ? "" : " · unavailable"}
         </span>
+        {!product.available && <span className="unavailable-badge">Currently unavailable</span>}
       </div>
 
       <span className="product-price">

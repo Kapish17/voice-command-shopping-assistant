@@ -45,8 +45,10 @@ export default function SearchResults({ results, filters, substitutes = [], addi
                 <span className="item-name">{product.name}</span>
                 <span className="product-meta">
                   {[product.brand, product.size].filter(Boolean).join(" · ")}
-                  {product.available ? "" : " · unavailable"}
                 </span>
+                {!product.available && (
+                  <span className="unavailable-badge">Currently unavailable</span>
+                )}
                 <span className="result-price">
                   {CURRENCY}
                   {product.price}

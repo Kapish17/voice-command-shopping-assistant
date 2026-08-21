@@ -52,6 +52,8 @@ def process_command(text: str) -> CommandResponse:
     result = CommandResponse(
         transcript=text,
         intent=parsed.intent,
+        language=parsed.language,
+        understood_as=parsed.normalised_text,
         item=parsed.item,
         quantity=parsed.quantity,
         unit=parsed.unit,

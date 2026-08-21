@@ -92,6 +92,9 @@ class CommandResponse(BaseModel):
 
     transcript: str
     intent: str
+    language: str = "en"
+    # For a Hindi command, the English command it was rewritten to.
+    understood_as: Optional[str] = None
     item: Optional[str] = None
     quantity: Optional[float] = None
     unit: Optional[str] = None
