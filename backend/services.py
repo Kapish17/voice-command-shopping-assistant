@@ -19,6 +19,16 @@ DEFAULT_UNIT = "piece"
 BULK_UNITS = {"kg", "g", "l", "ml"}
 
 
+def _like_pattern(text: str) -> str:
+    """Build a LIKE pattern with the wildcard characters escaped.
+
+    Without this, searching for "%" or "_" would match every product, because
+    SQLite reads them as wildcards rather than as literal characters.
+    """
+    escaped = text.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
 class ServiceError(Exception):
     """Domain error carrying the HTTP status the API should return."""
 
@@ -71,8 +81,10 @@ def list_products(search: Optional[str] = None, category: Optional[str] = None) 
     conditions, params = [], []
 
     if search:
-        conditions.append("(name LIKE ? OR brand LIKE ? OR category LIKE ?)")
-        pattern = f"%{search.strip()}%"
+        conditions.append(
+            "(name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\')"
+        )
+        pattern = _like_pattern(search)
         params += [pattern, pattern, pattern]
     if category:
         conditions.append("category = ?")
@@ -115,8 +127,8 @@ def search_products(
     params: List[object] = []
 
     for word in (query or "").split():
-        conditions.append("(name || ' ' || brand || ' ' || category) LIKE ?")
-        params.append(f"%{word}%")
+        conditions.append("(name || ' ' || brand || ' ' || category) LIKE ? ESCAPE '\\'")
+        params.append(_like_pattern(word))
 
     if brand:
         conditions.append("lower(brand) = lower(?)")
@@ -168,8 +180,8 @@ def _find_product_by_name(connection, name: str):
     if row:
         return row
     return connection.execute(
-        "SELECT * FROM products WHERE name LIKE ? ORDER BY length(name) LIMIT 1",
-        (f"%{name}%",),
+        "SELECT * FROM products WHERE name LIKE ? ESCAPE '\\' ORDER BY length(name) LIMIT 1",
+        (_like_pattern(name),),
     ).fetchone()
 
 

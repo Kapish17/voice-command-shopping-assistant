@@ -8,13 +8,11 @@ This project is a shopping list application driven primarily by voice. Instead o
 the user speaks a command — the application recognises the speech, interprets the intent
 behind the phrasing, and updates the shopping list accordingly.
 
-Beyond basic list management, the assistant is intended to offer smart suggestions:
-recommendations drawn from previous purchases, seasonal or on-sale items, and substitute
-products when an alternative is preferable or an item is unavailable.
+Beyond basic list management, the assistant offers smart suggestions: recommendations
+drawn from previous purchases, seasonal or on-sale items, and substitute products when an
+item is unavailable.
 
-## Core Features (Planned)
-
-The following functionality is planned for this project. None of it is implemented yet.
+## Features
 
 **Voice Input**
 
@@ -49,7 +47,7 @@ The following functionality is planned for this project. None of it is implement
 - Error handling
 - Loading states
 
-## Planned Technology Stack
+## Technology Stack
 
 | Layer     | Choice                                              |
 | --------- | --------------------------------------------------- |
@@ -59,7 +57,7 @@ The following functionality is planned for this project. None of it is implement
 | Voice     | Browser Web Speech API                              |
 | NLP       | Lightweight rule-based intent and entity extraction |
 
-## Planned Architecture
+## Architecture
 
 ```
 User
@@ -92,13 +90,14 @@ Shopping List / Search / Recommendations
 
 ## Project Status
 
-Development in progress. The application is not yet functional.
+Working. Voice and typed commands, search, recommendations, substitutes and both
+languages are implemented and tested. Deployment is not yet configured.
 
 ## Development Approach
 
-The project is being built incrementally. Each phase covers a single area of
-functionality, is tested before the next phase begins, and is committed separately so
-that the repository history reflects the development process.
+The project was built incrementally. Each phase covers a single area of functionality,
+is tested before the next phase begins, and is committed separately so that the
+repository history reflects the development process.
 
 ## Assignment
 
@@ -204,9 +203,33 @@ score = frequency (2 per past purchase, capped at 5)
 Items already on the list are excluded. With no purchase history, seasonal and
 on-sale products carry the ranking on their own.
 
+## Limitations
+
+Worth knowing before evaluating:
+
+- **Browser support.** Speech recognition uses the Web Speech API: Chrome and Edge
+  (desktop and Android) work; Firefox has no support at all and iOS Safari is
+  inconsistent. Where it is missing, the microphone is hidden, the reason is shown, and
+  the typed command box provides every feature in both languages.
+- **No accounts.** There is no login, so the shopping list and purchase history are
+  shared by everyone using a given deployment. That matches the assignment scope.
+- **Hindi is dictionary-based.** Around 45 products, 20 units and numbers to twelve are
+  mapped, plus a short list of common speech-recognition mishearings (for example "सेब"
+  coming back as "safe"). Vocabulary outside that is kept as free text. Hindi price
+  filters support "से कम" and "से ज्यादा" but not ranges, and Hindi brand and size
+  filters are not mapped.
+- **One action per command.** "Add milk and bread" is not split into two commands.
+- **Catalog data is seeded and static.** Prices, availability, seasons, sale flags and
+  substitute relationships come from `backend/data/seed_products.json`; there is no live
+  pricing or stock feed. Prices are in INR.
+- **Recommendation weights are hand-tuned**, not learned, and are documented above so
+  the ranking can be checked by hand.
+- **SQLite file storage.** On a host with an ephemeral filesystem the list and history
+  reset when the service restarts; the catalog reseeds automatically.
+
 ## Deployment
 
-_To be added._
+_Not configured yet._
 
 ## Screenshots
 

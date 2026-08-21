@@ -55,6 +55,29 @@ PRODUCTS: Dict[str, str] = {
     "जैविक": "organic", "ऑर्गेनिक": "organic",
 }
 
+# Speech recognition sometimes returns a Hindi word as a Latin-script
+# approximation of how it sounded -- "सेब" commonly comes back as "safe" or
+# "seb". These aliases are consulted ONLY on the Hindi path, so an English
+# command such as "add safe" is unaffected.
+ASR_ALIASES: Dict[str, str] = {
+    # सेब (apple)
+    "seb": "apples", "safe": "apples", "saib": "apples", "sebh": "apples",
+    # दूध (milk)
+    "doodh": "milk", "dudh": "milk", "dood": "milk",
+    # पानी (water)
+    "paani": "water", "pani": "water",
+    # केला (banana)
+    "kela": "bananas", "kele": "bananas",
+    # चावल (rice)
+    "chawal": "rice", "chaawal": "rice",
+    # रोटी (bread)
+    "roti": "bread",
+    # आलू / प्याज / टमाटर
+    "aloo": "potatoes", "alu": "potatoes",
+    "pyaz": "onions", "pyaaz": "onions",
+    "tamatar": "tomatoes",
+}
+
 # Words that carry no meaning once the command has been understood.
 FILLERS = {
     "मेरी", "मेरा", "मेरे", "मुझे", "मुझको", "कृपया", "सूची", "लिस्ट", "में",
@@ -88,12 +111,14 @@ INTENT_PHRASES: List[Tuple[str, str]] = [
     ("ढूंढो", "SEARCH"),
     ("ढूँढो", "SEARCH"),
     ("ढूंढें", "SEARCH"),
-    # Show list
+    # Show list. The bare verbs are ambiguous -- "सूची दिखाओ" is the list but
+    # "टूथपेस्ट दिखाओ" is a search and "मुझे मौसम बताओ" is neither -- so they
+    # are resolved after the sentence has been stripped, in _resolve_show.
     ("सूची दिखाओ", "SHOW"),
     ("लिस्ट दिखाओ", "SHOW"),
-    ("दिखाओ", "SHOW"),
-    ("दिखाइए", "SHOW"),
-    ("बताओ", "SHOW"),
+    ("दिखाओ", "SHOW_OR_SEARCH"),
+    ("दिखाइए", "SHOW_OR_SEARCH"),
+    ("बताओ", "SHOW_OR_SEARCH"),
     # Update
     ("मात्रा", "UPDATE"),
     ("बदल दो", "UPDATE"),
@@ -149,6 +174,24 @@ def _clean(text: str) -> str:
     return " " + re.sub(r"\s+", " ", text).strip() + " "
 
 
+# Words that mean "the shopping list" rather than a product.
+LIST_WORDS = {"सूची", "लिस्ट", "खरीदारी", "सामान"}
+
+
+def _resolve_show(text: str) -> Optional[str]:
+    """Decide what a bare "दिखाओ" / "बताओ" actually asked for.
+
+    A list word means the shopping list; a known product means a search;
+    anything else -- "मुझे मौसम बताओ" -- is not a shopping command at all.
+    """
+    tokens = text.split()
+    if any(token in LIST_WORDS for token in tokens):
+        return "SHOW"
+    if any(is_known_product(token) for token in tokens):
+        return "SEARCH"
+    return None
+
+
 def _detect_intent(text: str) -> Tuple[Optional[str], str]:
     """Find the intent phrase, remove it, and return (intent, remaining text).
 
@@ -167,6 +210,9 @@ def _detect_intent(text: str) -> Tuple[Optional[str], str]:
         else:
             break
 
+    if intent == "SHOW_OR_SEARCH":
+        intent = _resolve_show(text)
+
     return intent, text
 
 
@@ -183,12 +229,21 @@ def _extract_price(text: str) -> Tuple[str, Optional[str]]:
     return text, None
 
 
+def is_known_product(token: str) -> bool:
+    """True when a token names a product, in Devanagari or as an ASR alias."""
+    return token in PRODUCTS or token.lower() in ASR_ALIASES
+
+
 def _translate_token(token: str) -> Optional[str]:
     """Map one Hindi token to English, or keep it if it is already usable."""
+    lowered = token.lower()
     if token in FILLERS:
         return None
     if token in PRODUCTS:
         return PRODUCTS[token]
+    # Latin-script mishearings are corrected before anything else is tried.
+    if lowered in ASR_ALIASES:
+        return ASR_ALIASES[lowered]
     if token in UNITS:
         return UNITS[token]
     if token in NUMBERS:
@@ -237,7 +292,7 @@ def to_english_command(text: str) -> str:
         # but a sentence with no known product word -- a greeting, small talk --
         # returns nothing so the parser reports it as not understood rather
         # than adding nonsense to the list.
-        if not any(token in PRODUCTS for token in remainder.split()):
+        if not any(is_known_product(token) for token in remainder.split()):
             return ""
         verb = "add"
     return f"{verb} {body}"

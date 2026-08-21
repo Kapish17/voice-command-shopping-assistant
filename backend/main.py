@@ -1,10 +1,11 @@
 """Voice Command Shopping Assistant - API.
 
-Phase 1 scope: product catalog and shopping list management over a REST API.
-Voice capture and natural-language parsing arrive in later phases and will feed
-the same endpoints used here.
+Serves the product catalog, the shopping list, and the command endpoint that
+voice and typed input share. Speech capture happens in the browser; this API
+receives the transcript as text.
 """
 
+import os
 import sqlite3
 from contextlib import asynccontextmanager
 from typing import List, Optional
@@ -13,7 +14,7 @@ import commands
 import recommendations
 import services
 from database import init_db
-from fastapi import FastAPI, Query, Request, status
+from fastapi import FastAPI, Path, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -42,13 +43,28 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# The Vite dev server runs on a different port during development.
+# The Vite dev server runs on a different port during development. Deployments
+# that serve the frontend from another origin can pass a comma-separated
+# ALLOWED_ORIGINS environment variable instead of editing this file.
+DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("ALLOWED_ORIGINS", DEFAULT_ORIGINS).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# SQLite stores row ids as signed 64-bit integers; anything larger cannot be
+# bound as a query parameter, so ids are bounded at the edge.
+MAX_ROW_ID = 2**63 - 1
+ProductId = Path(ge=1, le=MAX_ROW_ID, description="Catalog product id")
+ItemId = Path(ge=1, le=MAX_ROW_ID, description="Shopping list item id")
 
 
 # --------------------------------------------------------------------------- #
@@ -135,12 +151,12 @@ def search_products(
 
 
 @app.get("/api/products/{product_id}", response_model=Product)
-def get_product(product_id: int):
+def get_product(product_id: int = ProductId):
     return services.get_product(product_id)
 
 
 @app.get("/api/products/{product_id}/substitutes", response_model=List[Product])
-def get_substitutes(product_id: int):
+def get_substitutes(product_id: int = ProductId):
     """Alternatives for a product, from the catalog's own substitutes field."""
     return services.get_substitutes(product_id)
 
@@ -170,12 +186,12 @@ def create_shopping_list_item(payload: ShoppingListItemCreate):
 
 
 @app.patch("/api/shopping-list/{item_id}", response_model=ShoppingListItem)
-def patch_shopping_list_item(item_id: int, payload: ShoppingListItemUpdate):
+def patch_shopping_list_item(payload: ShoppingListItemUpdate, item_id: int = ItemId):
     return services.update_item(item_id, payload)
 
 
 @app.delete("/api/shopping-list/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_shopping_list_item(item_id: int):
+def remove_shopping_list_item(item_id: int = ItemId):
     services.delete_item(item_id)
     return None
 

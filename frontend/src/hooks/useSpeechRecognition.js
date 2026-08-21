@@ -44,6 +44,10 @@ export default function useSpeechRecognition({ onResult, onError, language = "en
       return;
     }
 
+    // Release any previous session first, so rapid clicks can never leave two
+    // recognisers running with two sets of handlers attached.
+    recognitionRef.current?.abort?.();
+
     // A fresh instance per session avoids stale state between recordings.
     const recognition = new SpeechRecognitionImpl();
     recognition.lang = language;
