@@ -8,6 +8,7 @@ receives the transcript as text.
 import os
 import sqlite3
 from contextlib import asynccontextmanager
+from pathlib import Path as FilePath
 from typing import List, Optional
 
 import commands
@@ -17,7 +18,8 @@ from database import init_db
 from fastapi import FastAPI, Path, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from models import (
     CommandRequest,
     CommandResponse,
@@ -208,3 +210,41 @@ def process_command(payload: CommandRequest):
     same parser and the same shopping-list services.
     """
     return commands.process_command(payload.text)
+
+
+# --------------------------------------------------------------------------- #
+# Production frontend
+#
+# In production the built React app is served from this same origin, which is
+# why the frontend can call "/api/..." with no configured base URL and no CORS.
+# These routes are registered last and only when a build is present, so local
+# development (Vite on :5173 proxying to :8000) is unaffected.
+# --------------------------------------------------------------------------- #
+
+FRONTEND_DIST = FilePath(
+    os.environ.get("FRONTEND_DIST", FilePath(__file__).resolve().parent.parent / "frontend" / "dist")
+).resolve()
+
+if FRONTEND_DIST.is_dir():
+    assets = FRONTEND_DIST / "assets"
+    if assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    def serve_index():
+        return FileResponse(FRONTEND_DIST / "index.html")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        """Serve a built file when it exists, otherwise the SPA entry point.
+
+        An unknown /api/* path must never fall through to the app shell, and a
+        request may not escape the build directory.
+        """
+        if full_path.startswith("api/"):
+            return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": "Not found"})
+
+        candidate = (FRONTEND_DIST / full_path).resolve()
+        if candidate.is_file() and FRONTEND_DIST in candidate.parents:
+            return FileResponse(candidate)
+        return FileResponse(FRONTEND_DIST / "index.html")

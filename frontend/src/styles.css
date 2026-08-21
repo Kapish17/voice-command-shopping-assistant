@@ -302,7 +302,7 @@ button:disabled {
 .voice-panel {
   background: radial-gradient(120% 130% at 50% 0%, var(--bg-tint) 0%, var(--surface) 58%);
   box-shadow: var(--shadow);
-  padding-top: 26px;
+  padding-top: 18px;
 }
 
 .hero {
@@ -315,26 +315,26 @@ button:disabled {
 }
 
 .hero-title {
-  font-size: 1.5rem;
+  font-size: 1.44rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  margin: 0 0 16px;
+  margin: 0 0 12px;
 }
 
 .mic-area {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
 }
 
 /* Layered circle: the button, a soft ring, and a wider halo. */
 .mic-button {
   position: relative;
-  width: 84px;
-  height: 84px;
+  width: 74px;
+  height: 74px;
   border-radius: 50%;
-  font-size: 1.8rem;
+  font-size: 1.6rem;
   line-height: 1;
   padding: 0;
   display: flex;
@@ -433,7 +433,7 @@ button:disabled {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  margin: 18px 0 0;
+  margin: 14px 0 0;
   padding: 0;
 }
 
@@ -449,8 +449,8 @@ button:disabled {
 .transcript-block,
 .understood-block {
   border-top: 1px solid var(--border);
-  padding-top: 14px;
-  margin-top: 16px;
+  padding-top: 12px;
+  margin-top: 13px;
 }
 
 .bubble {
