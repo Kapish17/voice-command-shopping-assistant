@@ -4,7 +4,72 @@ A voice-first shopping list manager with natural-language commands in English an
 Hindi, voice product search with brand/size/price filters, and transparent smart
 suggestions.
 
-**Live application:** _added after deployment — see [Deployment](#deployment)._
+**Live application:** https://voice-command-shopping-assistant-hf6k.onrender.com
+
+---
+
+## Live Demo
+
+**https://voice-command-shopping-assistant-hf6k.onrender.com**
+
+Open it in **Chrome or Edge** to use the microphone; every feature is also
+available from the typed command box in any browser. Try "Add 2 bottles of
+water", "Find Colgate toothpaste under 300", "What should I buy?", or switch the
+language selector to Hindi and type `पांच सेब जोड़ो`.
+
+Two things to expect from the free tier: the instance sleeps after 15 minutes
+idle, so the first request can take about a minute to wake, and storage is
+ephemeral, so the shopping list resets on restart while the 54-product catalog
+reseeds itself.
+
+---
+
+## Screenshots
+
+Captured from the deployed production build (FastAPI serving the React build on
+a single origin).
+
+**Home — voice-first layout**
+
+![Home screen with the microphone, example commands and the typed fallback](screenshots/desktop-home.png)
+
+The hero puts the microphone first, with example chips and a typed command box
+that runs through exactly the same pipeline.
+
+**Shopping list**
+
+![Shopping list grouped by category with quantities and a completed item](screenshots/shopping-list.png)
+
+Items are grouped by their catalog category, carry quantities and units, and
+completed items feed purchase history.
+
+**Smart suggestions**
+
+![Recommendation cards, each listing the reasons behind its score](screenshots/recommendations.png)
+
+Every suggestion shows the reasons that produced its score — frequency, recency,
+category affinity, season and offers.
+
+**Voice search and substitutes**
+
+![Search results filtered by brand, with a substitute offered for an unavailable product](screenshots/search-substitute.png)
+
+"Find Amul" is read as a brand filter; the unavailable product cannot be added
+and its catalog alternative is offered instead.
+
+**Hindi command**
+
+![A Hindi voice command rewritten into English and executed](screenshots/hindi-voice.png)
+
+`पांच सेब जोड़ो` is rewritten into `add 5 apples` and executed by the same
+parser and the same services — the "Read as" line shows the rewrite.
+
+**Mobile — 390 px**
+
+![The app at a 390 px viewport](screenshots/mobile.png)
+
+The layout stacks at 390 px with no horizontal overflow and a larger touch
+target for the microphone.
 
 ---
 
@@ -238,7 +303,8 @@ no test dependencies are added to the project):
 
 ## Deployment
 
-One Render Web Service built from the `Dockerfile`: Node 20 builds the React app,
+Deployed at **https://voice-command-shopping-assistant-hf6k.onrender.com** as one
+Render Web Service built from the `Dockerfile`: Node 20 builds the React app,
 Python 3.11 runs Uvicorn and serves both the API and that build.
 
 1. Push to GitHub (branch `main`, public).
