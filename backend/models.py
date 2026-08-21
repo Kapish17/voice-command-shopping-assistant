@@ -65,6 +65,28 @@ class SearchFilters(BaseModel):
     max_price: Optional[float] = None
 
 
+class Recommendation(BaseModel):
+    """A suggested product with its score and the reasons behind it."""
+
+    product: Product
+    score: float
+    reasons: List[str] = []
+
+
+class RecommendationsResponse(BaseModel):
+    season: str
+    has_history: bool
+    message: str
+    recommendations: List[Recommendation] = []
+
+
+class SubstituteGroup(BaseModel):
+    """Alternatives offered for one product, used for unavailable items."""
+
+    for_product: str
+    alternatives: List[Product] = []
+
+
 class CommandResponse(BaseModel):
     """What the assistant understood, what it did, and the resulting list."""
 
@@ -79,6 +101,8 @@ class CommandResponse(BaseModel):
     items: List[ShoppingListItem] = []
     filters: Optional[SearchFilters] = None
     results: List[Product] = []
+    substitutes: List[SubstituteGroup] = []
+    recommendations: List[Recommendation] = []
 
 
 class HealthResponse(BaseModel):

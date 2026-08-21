@@ -3,6 +3,7 @@ import * as api from "./api.js";
 import AddItemForm from "./components/AddItemForm.jsx";
 import ErrorBanner from "./components/ErrorBanner.jsx";
 import ProductCatalog from "./components/ProductCatalog.jsx";
+import Recommendations from "./components/Recommendations.jsx";
 import ShoppingList from "./components/ShoppingList.jsx";
 import VoiceCommandPanel from "./components/VoiceCommandPanel.jsx";
 import useSpeechRecognition from "./hooks/useSpeechRecognition.js";
@@ -20,6 +21,10 @@ export default function App() {
   const [adding, setAdding] = useState(false);
   const [busyItemIds, setBusyItemIds] = useState([]);
   const [error, setError] = useState("");
+
+  // Bumped after every change to the list so the suggestions reload with it.
+  const [listVersion, setListVersion] = useState(0);
+  const listChanged = () => setListVersion((version) => version + 1);
 
   // Voice / command state.
   const [commandStatus, setCommandStatus] = useState("idle");
@@ -85,6 +90,7 @@ export default function App() {
     try {
       await api.addShoppingListItem(payload);
       await loadShoppingList();
+      listChanged();
       setError("");
       return true;
     } catch (addError) {
@@ -100,6 +106,7 @@ export default function App() {
     try {
       const updated = await api.updateShoppingListItem(id, changes);
       setItems((current) => current.map((item) => (item.id === id ? updated : item)));
+      listChanged();
       setError("");
     } catch (updateError) {
       setError(updateError.message);
@@ -113,6 +120,7 @@ export default function App() {
     try {
       await api.deleteShoppingListItem(id);
       setItems((current) => current.filter((item) => item.id !== id));
+      listChanged();
       setError("");
     } catch (deleteError) {
       setError(deleteError.message);
@@ -135,6 +143,7 @@ export default function App() {
       const response = await api.processCommand(text);
       setCommandResult(response);
       setItems(response.items);
+      listChanged();
       setCommandStatus(response.success ? "success" : "error");
       setError("");
       return response.success;
@@ -202,6 +211,8 @@ export default function App() {
         onUpdate={updateItem}
         onDelete={deleteItem}
       />
+
+      <Recommendations listVersion={listVersion} adding={adding} onAdd={addItem} />
 
       <ProductCatalog
         products={products}

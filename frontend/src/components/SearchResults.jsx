@@ -4,7 +4,7 @@ import { CURRENCY } from "../api.js";
  * Results of a SEARCH_PRODUCT command. Adding from here reuses the same
  * shopping-list call as the catalog and the voice ADD command.
  */
-export default function SearchResults({ results, filters, adding, onAdd }) {
+export default function SearchResults({ results, filters, substitutes = [], adding, onAdd }) {
   const summary = [];
   if (filters?.query) summary.push(["Product", filters.query]);
   if (filters?.brand) summary.push(["Brand", filters.brand]);
@@ -64,6 +64,36 @@ export default function SearchResults({ results, filters, adding, onAdd }) {
           </ul>
         </>
       )}
+
+      {substitutes.map((group) => (
+        <div key={group.for_product} className="substitute-block">
+          <p className="substitute-heading">
+            <strong>{group.for_product}</strong> is currently unavailable. Suggested alternatives:
+          </p>
+          <ul className="result-grid">
+            {group.alternatives.map((alternative) => (
+              <li key={alternative.id} className="result-card substitute">
+                <span className="item-name">{alternative.name}</span>
+                <span className="product-meta">
+                  {[alternative.brand, alternative.size].filter(Boolean).join(" · ")}
+                </span>
+                <span className="result-price">
+                  {CURRENCY}
+                  {alternative.price}
+                </span>
+                <button
+                  type="button"
+                  disabled={adding}
+                  aria-label={`Add ${alternative.name} to list as a substitute`}
+                  onClick={() => onAdd({ product_id: alternative.id, quantity: 1 })}
+                >
+                  Add to list
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }

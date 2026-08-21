@@ -71,6 +71,14 @@ export function updateShoppingListItem(id, changes) {
   });
 }
 
+export function getRecommendations(limit = 6) {
+  return request(`/recommendations?limit=${limit}`);
+}
+
+export function getSubstitutes(productId) {
+  return request(`/products/${productId}/substitutes`);
+}
+
 /** Send a voice transcript or typed command to the NLP endpoint. */
 export function processCommand(text) {
   return request("/commands", {

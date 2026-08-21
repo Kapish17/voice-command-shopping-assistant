@@ -5,7 +5,7 @@ one of these functions, and translate `ServiceError` into an HTTP response.
 """
 
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 from database import get_connection
 from models import Product, ShoppingListItem, ShoppingListItemCreate, ShoppingListItemUpdate
@@ -341,6 +341,48 @@ def product_names() -> List[str]:
     with get_connection() as connection:
         rows = connection.execute("SELECT name FROM products ORDER BY name").fetchall()
     return [row["name"] for row in rows]
+
+
+def products_by_names(names: Sequence[str]) -> List[Product]:
+    """Fetch several products in one query (used for substitute lookups)."""
+    unique = [name for name in dict.fromkeys(names) if name]
+    if not unique:
+        return []
+    placeholders = ",".join("?" for _ in unique)
+    with get_connection() as connection:
+        rows = connection.execute(
+            f"SELECT * FROM products WHERE lower(name) IN ({placeholders})"
+            " ORDER BY available DESC, price ASC",
+            [name.lower() for name in unique],
+        ).fetchall()
+    return [_row_to_product(row) for row in rows]
+
+
+def get_substitutes(product_id: int) -> List[Product]:
+    """Alternatives for a product, taken from the catalog's substitutes field."""
+    product = get_product(product_id)
+    return products_by_names(product.substitutes)
+
+
+def purchase_history_summary() -> List[dict]:
+    """Aggregate purchase history per product: how often, and how recently.
+
+    Aggregation happens in SQL so the recommendation engine never loops over
+    raw history rows.
+    """
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT name,
+                   MAX(category)     AS category,
+                   COUNT(*)          AS purchases,
+                   MAX(purchased_at) AS last_purchased
+            FROM purchase_history
+            GROUP BY lower(name)
+            ORDER BY purchases DESC
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 def count_products() -> int:

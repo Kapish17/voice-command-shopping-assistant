@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from typing import List, Optional
 
 import commands
+import recommendations
 import services
 from database import init_db
 from fastapi import FastAPI, Query, Request, status
@@ -21,6 +22,7 @@ from models import (
     CommandResponse,
     HealthResponse,
     Product,
+    RecommendationsResponse,
     ShoppingListItem,
     ShoppingListItemCreate,
     ShoppingListItemUpdate,
@@ -135,6 +137,17 @@ def search_products(
 @app.get("/api/products/{product_id}", response_model=Product)
 def get_product(product_id: int):
     return services.get_product(product_id)
+
+
+@app.get("/api/products/{product_id}/substitutes", response_model=List[Product])
+def get_substitutes(product_id: int):
+    """Alternatives for a product, from the catalog's own substitutes field."""
+    return services.get_substitutes(product_id)
+
+
+@app.get("/api/recommendations", response_model=RecommendationsResponse)
+def get_recommendations(limit: int = Query(default=6, ge=1, le=20)):
+    return recommendations.build_recommendations(limit=limit)
 
 
 @app.get("/api/categories", response_model=List[str])

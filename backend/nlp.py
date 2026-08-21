@@ -94,6 +94,14 @@ TRAILING_NOISE = re.compile(
     r"\s+(?:to|on|in|from|off)\s+(?:my|the)?\s*(?:shopping\s+)?(?:list|cart)$"
 )
 
+# Smart suggestions. Checked before the search patterns, because "show
+# recommendations" would otherwise be read as a search for a product called
+# "recommendations".
+RECOMMEND_PATTERNS = [
+    r"\b(?:recommend|recommendations?|suggest|suggestions?|ideas?)\b",
+    r"\bwhat should i (?:buy|get)\b",
+]
+
 # Product search. Checked after SHOW_LIST so that "show my list" stays a list
 # command while "show me toothpaste" becomes a search.
 SEARCH_PATTERNS = [
@@ -156,6 +164,7 @@ INTENT_UPDATE = "UPDATE_ITEM"
 INTENT_SHOW = "SHOW_LIST"
 INTENT_CLEAR = "CLEAR_LIST"
 INTENT_SEARCH = "SEARCH_PRODUCT"
+INTENT_RECOMMEND = "RECOMMEND"
 INTENT_UNKNOWN = "UNKNOWN"
 
 
@@ -347,6 +356,10 @@ def parse_command(text: str) -> ParsedCommand:
     for pattern in SHOW_PATTERNS:
         if re.search(pattern, normalised):
             return ParsedCommand(intent=INTENT_SHOW, text=text)
+
+    for pattern in RECOMMEND_PATTERNS:
+        if re.search(pattern, normalised):
+            return ParsedCommand(intent=INTENT_RECOMMEND, text=text)
 
     for pattern in SEARCH_PATTERNS:
         match = re.match(pattern, normalised)

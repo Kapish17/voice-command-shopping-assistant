@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { formatAmount } from "../format.js";
 import SearchResults from "./SearchResults.jsx";
+import { RecommendationList } from "./Recommendations.jsx";
 
 const INTENT_LABELS = {
   ADD_ITEM: "Add",
@@ -9,6 +10,7 @@ const INTENT_LABELS = {
   SHOW_LIST: "Show list",
   CLEAR_LIST: "Clear list",
   SEARCH_PRODUCT: "Search",
+  RECOMMEND: "Suggestions",
   UNKNOWN: "Not understood",
 };
 
@@ -101,6 +103,15 @@ export default function VoiceCommandPanel({
             <SearchResults
               results={result.results || []}
               filters={result.filters}
+              substitutes={result.substitutes || []}
+              adding={adding}
+              onAdd={onAddProduct}
+            />
+          )}
+
+          {result.intent === "RECOMMEND" && (result.recommendations || []).length > 0 && (
+            <RecommendationList
+              recommendations={result.recommendations}
               adding={adding}
               onAdd={onAddProduct}
             />

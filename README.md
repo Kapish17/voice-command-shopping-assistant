@@ -140,6 +140,10 @@ Products can also be searched by voice, with brand, size and price filters:
 "Find toothpaste between 200 and 500", "Find organic apples". Results appear as
 cards that can be added straight to the list.
 
+A **Smart suggestions** section recommends products from purchase history, the
+current season and items on sale, and every suggestion shows the reason behind
+it. Searching for an unavailable product offers substitutes from the catalog.
+
 The list can also be managed directly: add an item by name and quantity, add
 products from the catalog, change quantities, mark items as bought, and remove
 them. Items are grouped by category automatically.
@@ -162,6 +166,25 @@ provides the same functionality.
 | PATCH  | `/api/shopping-list/{id}`  | Update quantity, unit or completed state |
 | DELETE | `/api/shopping-list/{id}`  | Remove an item                           |
 | POST   | `/api/commands`            | Interpret and run a voice or typed command |
+| GET    | `/api/recommendations`     | Scored suggestions with reasons          |
+| GET    | `/api/products/{id}/substitutes` | Alternatives for a product         |
+
+### How suggestions are scored
+
+Every suggestion is a sum of named bonuses, so the reason shown to the user is
+literally the list of bonuses that fired:
+
+```
+score = frequency (2 per past purchase, capped at 5)
+      + recency   (3 within a week, 2 within two weeks, 1 within a month)
+      + category affinity (1 for a category you buy from often)
+      + seasonal bonus (2 when the product's months overlap the current season)
+      + sale bonus (1.5)
+      + availability (+0.5 in stock, −3 out of stock)
+```
+
+Items already on the list are excluded. With no purchase history, seasonal and
+on-sale products carry the ranking on their own.
 
 ## Deployment
 

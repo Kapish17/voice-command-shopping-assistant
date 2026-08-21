@@ -11,12 +11,14 @@ user can read back.
 from typing import Optional
 
 import nlp
+import recommendations
 import services
 from models import (
     CommandResponse,
     SearchFilters,
     ShoppingListItemCreate,
     ShoppingListItemUpdate,
+    SubstituteGroup,
 )
 
 
@@ -65,6 +67,7 @@ def process_command(text: str) -> CommandResponse:
         nlp.INTENT_SHOW: _handle_show,
         nlp.INTENT_CLEAR: _handle_clear,
         nlp.INTENT_SEARCH: _handle_search,
+        nlp.INTENT_RECOMMEND: _handle_recommend,
     }.get(parsed.intent)
 
     if handler is not None:
@@ -226,6 +229,7 @@ def _handle_search(parsed, result: CommandResponse) -> None:
             )
 
     result.results = matches
+    result.substitutes = _substitutes_for(matches)
     result.success = bool(matches)
     summary = _describe_filters(filters)
 
@@ -239,6 +243,42 @@ def _handle_search(parsed, result: CommandResponse) -> None:
             f"No products found{f' for {summary}' if summary else ''}. "
             "Try changing the brand, size or price range."
         )
+
+
+def _substitutes_for(products) -> list:
+    """Offer alternatives for any unavailable product in a result set.
+
+    All substitute names are fetched in a single query rather than one query
+    per product.
+    """
+    unavailable = [product for product in products if not product.available]
+    if not unavailable:
+        return []
+
+    wanted = [name for product in unavailable for name in product.substitutes]
+    catalog = {product.name.lower(): product for product in services.products_by_names(wanted)}
+
+    groups = []
+    for product in unavailable:
+        alternatives = [
+            catalog[name.lower()]
+            for name in product.substitutes
+            if name.lower() in catalog and catalog[name.lower()].available
+        ]
+        if alternatives:
+            groups.append(SubstituteGroup(for_product=product.name, alternatives=alternatives))
+    return groups
+
+
+def _handle_recommend(parsed, result: CommandResponse) -> None:
+    suggestions = recommendations.build_recommendations(limit=6)
+    result.recommendations = suggestions.recommendations
+    result.success = bool(suggestions.recommendations)
+    if suggestions.recommendations:
+        top = ", ".join(entry.product.name for entry in suggestions.recommendations[:3])
+        result.message = f"{suggestions.message} Top picks: {top}."
+    else:
+        result.message = "I don't have any suggestions right now."
 
 
 def _handle_clear(parsed, result: CommandResponse) -> None:
