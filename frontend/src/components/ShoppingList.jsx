@@ -1,4 +1,5 @@
 import { formatAmount } from "../format.js";
+import AddItemForm from "./AddItemForm.jsx";
 
 function groupByCategory(items) {
   const groups = new Map();
@@ -27,8 +28,14 @@ function ShoppingListRow({ item, busy, onUpdate, onDelete }) {
         onChange={(event) => onUpdate(item.id, { completed: event.target.checked })}
       />
 
-      <span className="item-name">{item.name}</span>
+      <span className="row-thumb" data-category={item.category} aria-hidden="true" />
 
+      <span className="row-text">
+        <span className="item-name">{item.name}</span>
+        <span className="row-meta">{item.category}</span>
+      </span>
+
+      {/* One connected stepper rather than three separate controls. */}
       <div className="quantity-control">
         <button
           type="button"
@@ -62,30 +69,59 @@ function ShoppingListRow({ item, busy, onUpdate, onDelete }) {
   );
 }
 
-export default function ShoppingList({ items, loading, busyItemIds, onUpdate, onDelete }) {
+export default function ShoppingList({
+  items,
+  loading,
+  busyItemIds,
+  onUpdate,
+  onDelete,
+  onAdd,
+  adding,
+}) {
   const remaining = items.filter((item) => !item.completed).length;
 
   return (
-    <section className="card">
+    <section className="card shopping-list">
       <div className="card-header">
-        <h2>Shopping list</h2>
+        <div>
+          <h2>Your shopping list</h2>
+          <p className="card-subtitle">Say what you need, or add it by hand below</p>
+        </div>
         {!loading && items.length > 0 && (
-          <span className="count">
+          <span className="count-pill">
             {remaining} of {items.length} left
           </span>
         )}
       </div>
 
-      {loading && <p className="status">Loading your list…</p>}
+      {loading && (
+        <p className="status loading">
+          <span className="spinner" aria-hidden="true" />
+          Loading your list…
+        </p>
+      )}
 
       {!loading && items.length === 0 && (
-        <p className="status">Your list is empty. Add an item to get started.</p>
+        <div className="empty-state">
+          <span className="empty-mark" aria-hidden="true">
+            🛒
+          </span>
+          <p className="empty-title">Your list is ready</p>
+          <p>Try saying:</p>
+          <ul className="empty-examples">
+            <li>“Add milk”</li>
+            <li>“Add two apples”</li>
+            <li>“दूध जोड़ो”</li>
+          </ul>
+        </div>
       )}
 
       {!loading &&
         groupByCategory(items).map(([category, categoryItems]) => (
           <div key={category} className="category-group">
-            <h3 className="category-title">{category}</h3>
+            <h3 className="category-title">
+              {category} · {categoryItems.length} item{categoryItems.length === 1 ? "" : "s"}
+            </h3>
             <ul className="list">
               {categoryItems.map((item) => (
                 <ShoppingListRow
@@ -99,6 +135,9 @@ export default function ShoppingList({ items, loading, busyItemIds, onUpdate, on
             </ul>
           </div>
         ))}
+
+      {/* Manual entry is deliberately the quietest control on the card. */}
+      <AddItemForm onAdd={onAdd} adding={adding} />
     </section>
   );
 }

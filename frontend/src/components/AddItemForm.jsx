@@ -1,8 +1,8 @@
 import { useState } from "react";
 
 /**
- * Typed path for adding an item. A later phase will send recognised voice
- * commands through the same `onAdd` callback.
+ * Manual fallback for adding an item. Voice is the primary path, so this is
+ * visually demoted to a single quiet row at the foot of the list.
  */
 export default function AddItemForm({ onAdd, adding }) {
   const [name, setName] = useState("");
@@ -20,8 +20,8 @@ export default function AddItemForm({ onAdd, adding }) {
   };
 
   return (
-    <section className="card">
-      <h2>Add an item</h2>
+    <div className="manual-add">
+      <span className="block-label">Or add manually</span>
       <form className="add-form" onSubmit={handleSubmit}>
         <input
           type="text"
@@ -38,13 +38,10 @@ export default function AddItemForm({ onAdd, adding }) {
           aria-label="Quantity"
           onChange={(event) => setQuantity(event.target.value)}
         />
-        <button type="submit" disabled={adding || !name.trim()}>
+        <button type="submit" className="button-quiet" disabled={adding || !name.trim()}>
           {adding ? "Adding…" : "Add"}
         </button>
       </form>
-      <p className="hint">
-        Known products are categorised automatically. Anything else is added under “Other”.
-      </p>
-    </section>
+    </div>
   );
 }

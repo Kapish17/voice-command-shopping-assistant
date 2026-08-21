@@ -1,67 +1,45 @@
-import { CURRENCY } from "../api.js";
+import ProductCard from "./ProductCard.jsx";
 
 /**
- * Results of a SEARCH_PRODUCT command. Adding from here reuses the same
- * shopping-list call as the catalog and the voice ADD command.
+ * Results of a SEARCH_PRODUCT command, plus alternatives for anything that is
+ * out of stock. Adding from here reuses the same shopping-list call as the
+ * catalog and the voice ADD command.
+ *
+ * The filters that produced these results are already shown as chips in the
+ * panel's "I understood" block, so they are not repeated here.
  */
-export default function SearchResults({ results, filters, substitutes = [], adding, onAdd }) {
-  const summary = [];
-  if (filters?.query) summary.push(["Product", filters.query]);
-  if (filters?.brand) summary.push(["Brand", filters.brand]);
-  if (filters?.size) summary.push(["Size", filters.size]);
-  if (filters?.min_price != null && filters?.max_price != null) {
-    summary.push(["Price", `${CURRENCY}${filters.min_price} – ${CURRENCY}${filters.max_price}`]);
-  } else if (filters?.max_price != null) {
-    summary.push(["Maximum price", `${CURRENCY}${filters.max_price}`]);
-  } else if (filters?.min_price != null) {
-    summary.push(["Minimum price", `${CURRENCY}${filters.min_price}`]);
-  }
-
+export default function SearchResults({ results, substitutes = [], adding, onAdd }) {
   return (
     <div className="search-block">
-      {summary.length > 0 && (
-        <dl className="filter-summary">
-          {summary.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-
       {results.length === 0 ? (
-        <p className="status">
-          No products found matching your search.
-          <br />
-          Try changing the brand, size or price range.
-        </p>
+        <div className="empty-state compact">
+          <span className="empty-mark" aria-hidden="true">
+            🔍
+          </span>
+          <p>
+            No products found matching your search.
+            <br />
+            Try changing the brand, size or price range.
+          </p>
+        </div>
       ) : (
         <>
-          <span className="block-label">Search results</span>
-          <ul className="result-grid">
+          <div className="results-header">
+            <span className="block-label">Search results</span>
+            <span className="count">
+              {results.length} product{results.length === 1 ? "" : "s"} found
+            </span>
+          </div>
+          <ul className="product-grid">
             {results.map((product) => (
-              <li key={product.id} className="result-card">
-                <span className="item-name">{product.name}</span>
-                <span className="product-meta">
-                  {[product.brand, product.size].filter(Boolean).join(" · ")}
-                </span>
-                {!product.available && (
-                  <span className="unavailable-badge">Currently unavailable</span>
-                )}
-                <span className="result-price">
-                  {CURRENCY}
-                  {product.price}
-                </span>
-                <button
-                  type="button"
-                  disabled={adding}
-                  aria-label={`Add ${product.name} to list from search results`}
-                  onClick={() => onAdd({ product_id: product.id, quantity: 1 })}
-                >
-                  Add to list
-                </button>
-              </li>
+              <ProductCard
+                key={product.id}
+                product={product}
+                adding={adding}
+                onAdd={onAdd}
+                actionLabel="Add to list"
+                ariaLabel={`Add ${product.name} to list from search results`}
+              />
             ))}
           </ul>
         </>
@@ -70,28 +48,21 @@ export default function SearchResults({ results, filters, substitutes = [], addi
       {substitutes.map((group) => (
         <div key={group.for_product} className="substitute-block">
           <p className="substitute-heading">
-            <strong>{group.for_product}</strong> is currently unavailable. Suggested alternatives:
+            <span aria-hidden="true">⚠ </span>
+            <strong>{group.for_product}</strong> is currently unavailable — you might like
+            these instead:
           </p>
-          <ul className="result-grid">
+          <ul className="product-grid">
             {group.alternatives.map((alternative) => (
-              <li key={alternative.id} className="result-card substitute">
-                <span className="item-name">{alternative.name}</span>
-                <span className="product-meta">
-                  {[alternative.brand, alternative.size].filter(Boolean).join(" · ")}
-                </span>
-                <span className="result-price">
-                  {CURRENCY}
-                  {alternative.price}
-                </span>
-                <button
-                  type="button"
-                  disabled={adding}
-                  aria-label={`Add ${alternative.name} to list as a substitute`}
-                  onClick={() => onAdd({ product_id: alternative.id, quantity: 1 })}
-                >
-                  Add to list
-                </button>
-              </li>
+              <ProductCard
+                key={alternative.id}
+                product={alternative}
+                adding={adding}
+                onAdd={onAdd}
+                variant="substitute"
+                actionLabel="Add to list"
+                ariaLabel={`Add ${alternative.name} to list as a substitute`}
+              />
             ))}
           </ul>
         </div>

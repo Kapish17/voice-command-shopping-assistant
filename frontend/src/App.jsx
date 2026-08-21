@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./api.js";
-import AddItemForm from "./components/AddItemForm.jsx";
 import ErrorBanner from "./components/ErrorBanner.jsx";
 import ProductCatalog from "./components/ProductCatalog.jsx";
 import Recommendations from "./components/Recommendations.jsx";
 import ShoppingList from "./components/ShoppingList.jsx";
-import VoiceCommandPanel from "./components/VoiceCommandPanel.jsx";
+import VoiceCommandPanel, { LANGUAGES } from "./components/VoiceCommandPanel.jsx";
 import useSpeechRecognition from "./hooks/useSpeechRecognition.js";
 
 export default function App() {
@@ -184,10 +183,30 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Voice Command Shopping Assistant</h1>
-        <p className="subtitle">
-          Speak or type a command in English or Hindi to manage your shopping list
-        </p>
+        <div>
+          <h1>
+            <span className="brand-mark" aria-hidden="true">
+              🛒
+            </span>
+            Voice Command Shopping Assistant
+          </h1>
+          <p className="subtitle">Your hands-free grocery companion</p>
+        </div>
+
+        <div className="language-picker">
+          <label htmlFor="language">Language</label>
+          <select
+            id="language"
+            value={language}
+            onChange={(event) => setLanguage(event.target.value)}
+          >
+            {LANGUAGES.map(({ code, label }) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
       </header>
 
       <ErrorBanner message={error} onDismiss={() => setError("")} />
@@ -197,7 +216,6 @@ export default function App() {
         listening={listening}
         status={commandStatus}
         language={language}
-        onLanguageChange={setLanguage}
         interimTranscript={interimTranscript}
         transcript={transcript}
         result={commandResult}
@@ -209,17 +227,19 @@ export default function App() {
         adding={adding}
       />
 
-      <AddItemForm onAdd={addItem} adding={adding} />
+      <div className="workspace">
+        <ShoppingList
+          items={items}
+          loading={listLoading}
+          busyItemIds={busyItemIds}
+          onUpdate={updateItem}
+          onDelete={deleteItem}
+          onAdd={addItem}
+          adding={adding}
+        />
 
-      <ShoppingList
-        items={items}
-        loading={listLoading}
-        busyItemIds={busyItemIds}
-        onUpdate={updateItem}
-        onDelete={deleteItem}
-      />
-
-      <Recommendations listVersion={listVersion} adding={adding} onAdd={addItem} />
+        <Recommendations listVersion={listVersion} adding={adding} onAdd={addItem} />
+      </div>
 
       <ProductCatalog
         products={products}

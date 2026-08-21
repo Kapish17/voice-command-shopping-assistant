@@ -23,24 +23,38 @@ const INTENT_LABELS = {
 // Each state carries its own icon and colour class so the transition is
 // obvious without relying on colour alone.
 const STATUS_TEXT = {
-  idle: { icon: "🎙️", text: "Click the microphone and speak" },
+  idle: { icon: "🎙️", text: "Tap to speak" },
   listening: { icon: "🔴", text: "Listening…" },
-  processing: { icon: "🧠", text: "Processing…" },
+  processing: { icon: "", text: "Understanding…" },
   success: { icon: "✓", text: "Command completed" },
-  error: { icon: "✕", text: "Could not complete that command" },
+  error: { icon: "!", text: "Could not complete that command" },
+};
+
+// Example commands, shown as chips. Clicking one runs it through the very same
+// pipeline as speech - no second command system.
+const EXAMPLES = {
+  "en-IN": [
+    { label: "Add milk", command: "add milk" },
+    { label: "Find toothpaste", command: "find toothpaste" },
+    { label: "What should I buy?", command: "show recommendations" },
+  ],
+  "hi-IN": [
+    { label: "दूध जोड़ो", command: "दूध जोड़ो" },
+    { label: "टूथपेस्ट खोजो", command: "टूथपेस्ट खोजो" },
+    { label: "मुझे क्या खरीदना चाहिए", command: "मुझे क्या खरीदना चाहिए" },
+  ],
 };
 
 /**
- * Voice capture, language choice, live status, transcript, interpretation and
- * results. The typed box below sends text through the same pipeline, so the
- * app stays fully usable in browsers without speech recognition.
+ * The voice hero: capture, live status, transcript, interpretation and any
+ * results the command produced. The typed box sends text through the same
+ * pipeline, so the app stays fully usable without speech recognition.
  */
 export default function VoiceCommandPanel({
   supported,
   listening,
   status,
   language,
-  onLanguageChange,
   interimTranscript,
   transcript,
   result,
@@ -55,6 +69,7 @@ export default function VoiceCommandPanel({
   const processing = status === "processing";
   const isHindi = language.startsWith("hi");
   const state = STATUS_TEXT[status] || STATUS_TEXT.idle;
+  const examples = EXAMPLES[language] || EXAMPLES["en-IN"];
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -77,7 +92,10 @@ export default function VoiceCommandPanel({
     if (filters?.brand) interpretation.push(["Brand", filters.brand]);
     if (filters?.size) interpretation.push(["Size", filters.size]);
     if (filters?.min_price != null && filters?.max_price != null) {
-      interpretation.push(["Price", `${CURRENCY}${filters.min_price} – ${CURRENCY}${filters.max_price}`]);
+      interpretation.push([
+        "Price",
+        `${CURRENCY}${filters.min_price} – ${CURRENCY}${filters.max_price}`,
+      ]);
     } else if (filters?.max_price != null) {
       interpretation.push(["Maximum price", `${CURRENCY}${filters.max_price}`]);
     } else if (filters?.min_price != null) {
@@ -86,54 +104,62 @@ export default function VoiceCommandPanel({
   }
 
   return (
-    <section className="card voice-panel">
-      <div className="card-header">
-        <h2>Voice command</h2>
-        <div className="language-picker">
-          <label htmlFor="language">Language</label>
-          <select
-            id="language"
-            value={language}
-            onChange={(event) => onLanguageChange(event.target.value)}
-          >
-            {LANGUAGES.map(({ code, label }) => (
-              <option key={code} value={code}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+    <section className="card voice-panel" aria-label="Voice command">
+      <div className="hero">
+        <span className="block-label">Your personal shopping assistant</span>
+        <h2 className="hero-title">Tell me what you need.</h2>
 
-      {supported ? (
-        <div className="mic-area">
-          <button
-            type="button"
-            className={`mic-button ${listening ? "listening" : ""}`}
-            onClick={listening ? onStop : onStart}
-            disabled={processing}
-            aria-pressed={listening}
-            aria-label={listening ? "Stop listening" : "Start voice command"}
-          >
-            {listening ? "■" : "🎙️"}
-          </button>
-          <p className={`voice-status status-${status}`} role="status" aria-live="polite">
-            <span aria-hidden="true">{state.icon}</span> {state.text}
+        {supported ? (
+          <div className="mic-area">
+            <button
+              type="button"
+              className={`mic-button ${listening ? "listening" : ""} state-${status}`}
+              onClick={listening ? onStop : onStart}
+              disabled={processing}
+              aria-pressed={listening}
+              aria-label={listening ? "Stop listening" : "Start voice command"}
+            >
+              <span aria-hidden="true">{listening ? "■" : "🎙️"}</span>
+            </button>
+
+            <p className={`voice-status status-${status}`} role="status" aria-live="polite">
+              {processing ? (
+                <span className="spinner" aria-hidden="true" />
+              ) : (
+                state.icon && <span aria-hidden="true">{state.icon}</span>
+              )}
+              {state.text}
+            </p>
+          </div>
+        ) : (
+          <p className="status unsupported">
+            Voice input is not supported in this browser. Please use Chrome or Edge, or type your
+            command below — every feature works either way.
           </p>
-        </div>
-      ) : (
-        <p className="status unsupported">
-          Voice input is not supported in this browser. Please use Chrome or Edge, or type your
-          command below — every feature works either way.
-        </p>
-      )}
+        )}
 
-      {listening && interimTranscript && <p className="interim">“{interimTranscript}”</p>}
+        {listening && interimTranscript && <p className="interim">“{interimTranscript}”</p>}
+
+        <ul className="example-chips">
+          {examples.map(({ label, command }) => (
+            <li key={command}>
+              <button
+                type="button"
+                className="chip-button"
+                disabled={processing}
+                onClick={() => onSubmitText(command)}
+              >
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       {transcript && (
         <div className="transcript-block">
           <span className="block-label">{isHindi ? "आपने कहा · You said" : "You said"}</span>
-          <p className="transcript" lang={isHindi ? "hi" : "en"}>
+          <p className="transcript bubble" lang={isHindi ? "hi" : "en"}>
             “{transcript}”
           </p>
           {result?.understood_as && (
@@ -155,13 +181,12 @@ export default function VoiceCommandPanel({
           </dl>
 
           <p className={result.success ? "outcome ok" : "outcome fail"}>
-            <span aria-hidden="true">{result.success ? "✓" : "✕"}</span> {result.message}
+            <span aria-hidden="true">{result.success ? "✓" : "!"}</span> {result.message}
           </p>
 
           {result.intent === "SEARCH_PRODUCT" && (
             <SearchResults
               results={result.results || []}
-              filters={result.filters}
               substitutes={result.substitutes || []}
               adding={adding}
               onAdd={onAddProduct}
@@ -180,12 +205,12 @@ export default function VoiceCommandPanel({
 
       {voiceError && (
         <p className="outcome fail" role="alert">
-          <span aria-hidden="true">✕</span> {voiceError}
+          <span aria-hidden="true">!</span> {voiceError}
         </p>
       )}
 
       <div className="divider">
-        <span>or type the same command</span>
+        <span>or type a command</span>
       </div>
 
       <form className="command-form" onSubmit={handleSubmit}>
@@ -196,9 +221,7 @@ export default function VoiceCommandPanel({
           id="typed-command"
           type="text"
           value={typedCommand}
-          placeholder={
-            isHindi ? "जैसे: दो बोतल पानी जोड़ो" : "e.g. Add 2 bottles of water"
-          }
+          placeholder={isHindi ? "जैसे: दो बोतल पानी जोड़ो" : "e.g. Add 2 bottles of water"}
           aria-label="Type a command"
           onChange={(event) => setTypedCommand(event.target.value)}
         />

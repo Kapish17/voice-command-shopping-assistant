@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import * as api from "../api.js";
-import { CURRENCY } from "../api.js";
+import ProductCard from "./ProductCard.jsx";
 
 /**
  * Presentational list of suggestions. Used by the section below and by the
@@ -8,15 +8,16 @@ import { CURRENCY } from "../api.js";
  */
 export function RecommendationList({ recommendations, adding, onAdd }) {
   return (
-    <ul className="result-grid">
+    <ul className="product-grid">
       {recommendations.map(({ product, reasons }) => (
-        <li key={product.id} className="result-card">
-          <span className="item-name">{product.name}</span>
-          <span className="product-meta">
-            {[product.brand, product.size].filter(Boolean).join(" · ")}
-          </span>
-          {!product.available && <span className="unavailable-badge">Currently unavailable</span>}
-
+        <ProductCard
+          key={product.id}
+          product={product}
+          adding={adding}
+          onAdd={onAdd}
+          actionLabel="+ Add"
+          ariaLabel={`Add ${product.name} to list from suggestions`}
+        >
           <ul className="reasons">
             {reasons.map((reason) => (
               <li key={reason} className={reason === "On sale" ? "reason sale" : "reason"}>
@@ -24,21 +25,7 @@ export function RecommendationList({ recommendations, adding, onAdd }) {
               </li>
             ))}
           </ul>
-
-          <span className="result-price">
-            {CURRENCY}
-            {product.price}
-          </span>
-
-          <button
-            type="button"
-            disabled={adding || !product.available}
-            aria-label={`Add ${product.name} to list from suggestions`}
-            onClick={() => onAdd({ product_id: product.id, quantity: 1 })}
-          >
-            {product.available ? "Add" : "Unavailable"}
-          </button>
-        </li>
+        </ProductCard>
       ))}
     </ul>
   );
@@ -78,19 +65,29 @@ export default function Recommendations({ listVersion, adding, onAdd }) {
   }, [listVersion]);
 
   return (
-    <section className="card">
+    <section className="card suggestions">
       <div className="card-header">
-        <h2>Smart suggestions</h2>
-        {data?.season && <span className="count">season: {data.season}</span>}
+        <div>
+          <h2>
+            <span aria-hidden="true">✨ </span>Smart suggestions
+          </h2>
+          <p className="card-subtitle">Personalised from your habits, the season and offers</p>
+        </div>
+        {data?.season && <span className="season-badge">{data.season}</span>}
       </div>
 
-      {loading && <p className="status">Loading suggestions…</p>}
+      {loading && (
+        <p className="status loading">
+          <span className="spinner" aria-hidden="true" />
+          Loading suggestions…
+        </p>
+      )}
 
       {!loading && error && <p className="status">Suggestions are unavailable right now.</p>}
 
       {!loading && !error && data && (
         <>
-          <p className="status">{data.message}</p>
+          <p className="status subtle">{data.message}</p>
           {data.recommendations.length === 0 ? (
             <p className="status">Nothing to suggest yet. Add and tick off a few items first.</p>
           ) : (
