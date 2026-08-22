@@ -8,6 +8,8 @@ user can read back.
     transcript -> nlp.parse_command -> this module -> services -> SQLite
 """
 
+import re
+from difflib import SequenceMatcher
 from typing import Optional
 
 import nlp
@@ -24,6 +26,8 @@ from models import (
 
 # Units that never take a plural 's': measures and 'dozen'.
 INVARIANT_UNITS = {"kg", "g", "l", "ml", "dozen"}
+# Similarity at which one spoken word counts as one catalog word ("bananna").
+WORD_CUTOFF = 0.75
 IRREGULAR_PLURALS = {"loaf": "loaves", "box": "boxes", "pouch": "pouches"}
 
 
@@ -88,24 +92,117 @@ def _match_catalog(name: Optional[str]) -> Optional[str]:
 
 
 # --------------------------------------------------------------------------- #
+# Catalog resolution for ADD
+#
+# The shop can only sell what it stocks, so an add command has to resolve to a
+# real catalog product. Fuzzy matching still applies ("bananna" -> Bananas), but
+# a match is only accepted when the catalog name accounts for what was said:
+# "chocolate cake" must not quietly become Chocolate.
+# --------------------------------------------------------------------------- #
+
+def _ratio(left: str, right: str) -> float:
+    return SequenceMatcher(None, left, right).ratio()
+
+
+def _same_word(word: str, other: str) -> bool:
+    """One spoken word and one catalog word meaning the same thing."""
+    return (
+        word == other
+        or word.rstrip("s") == other.rstrip("s")
+        or _ratio(word, other) >= WORD_CUTOFF
+    )
+
+
+def _brand_keys() -> set:
+    """Every word used by a catalog brand, punctuation removed ("Lay's" -> lays)."""
+    return {
+        re.sub(r"[^a-z0-9]", "", nlp.normalise(word))
+        for brand in services.brand_names()
+        for word in brand.split()
+    } - {""}
+
+
+def _is_brand_word(word: str, brand_keys: set) -> bool:
+    key = re.sub(r"[^a-z0-9]", "", word)
+    if not key:
+        return True
+    return any(key == brand or (len(key) >= 3 and key in brand) for brand in brand_keys)
+
+
+def _explains(query: str, candidate: str, brand_keys: set) -> bool:
+    """True when `candidate` accounts for every meaningful word of `query`.
+
+    Brand words and one- or two-letter fragments are ignored ("lays potato
+    chips", "parle g biscuits"), but at least one word must match the product
+    name itself, so a bare brand resolves to nothing.
+    """
+    candidate_words = nlp.normalise(candidate).split()
+    matched = False
+    for word in query.split():
+        if any(_same_word(word, catalog_word) for catalog_word in candidate_words):
+            matched = True
+        elif len(word) > 2 and not _is_brand_word(word, brand_keys):
+            return False
+    return matched
+
+
+def _resolve_catalog_product(spoken: Optional[str]) -> Optional[str]:
+    """Return the catalog product name for a spoken item, or None if unstocked."""
+    if not spoken or not spoken.strip():
+        return None
+
+    _brand, remainder = nlp.extract_brand(spoken, services.brand_names())
+    query = nlp.normalise(remainder or spoken)
+    if not query:
+        return None
+
+    brand_keys = _brand_keys()
+    candidates = [
+        name for name in services.product_names() if _explains(query, name, brand_keys)
+    ]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda name: (_ratio(query, nlp.normalise(name)), -len(name)))
+
+
+# --------------------------------------------------------------------------- #
 # Intent handlers
 # --------------------------------------------------------------------------- #
 
 def _handle_add(parsed, result: CommandResponse) -> None:
     quantity = parsed.quantity or 1
-    catalog_name = _match_catalog(parsed.item)
-    already_listed = services.find_item_by_name(catalog_name or parsed.item) is not None
+    catalog_name = _resolve_catalog_product(parsed.item)
+
+    if catalog_name is None:
+        # Nothing is written: no list row, no history, no "Other" category.
+        spoken = (parsed.item or "").strip()
+        result.matched_product = None
+        result.success = False
+        result.message = (
+            f"{spoken.title()} is not available in our shop, so I didn't add it."
+            if spoken
+            else "I couldn't tell which product you meant, so I didn't add anything."
+        )
+        return
+
+    already_listed = services.find_item_by_name(catalog_name) is not None
 
     payload = ShoppingListItemCreate(
-        name=catalog_name or parsed.item,
+        name=catalog_name,
         quantity=quantity,
         unit=parsed.unit,
     )
-    item = services.add_item(payload)
+    try:
+        # catalog_only is the guard at the insert itself: even if the resolution
+        # above ever let something through, no unstocked row can be created.
+        item = services.add_item(payload, catalog_only=True)
+    except services.ServiceError as error:
+        result.matched_product = None
+        result.success = False
+        result.message = error.message
+        return
 
-    # `item.product_id` is the authoritative answer to "did this hit the
-    # catalog?", because services.add_item does its own lookup as well.
-    result.matched_product = item.name if item.product_id else None
+    result.matched_product = item.name
     result.item = item.name
     result.quantity = item.quantity
     result.unit = item.unit
@@ -114,12 +211,8 @@ def _handle_add(parsed, result: CommandResponse) -> None:
         # services.add_item merges repeats into the existing row, so say the
         # running total rather than implying a second entry was created.
         result.message = f"{item.name} is now {_format_amount(item.quantity, item.unit)} on your list."
-    elif item.product_id:
-        result.message = f"Added {_describe(item)} to your list."
     else:
-        result.message = (
-            f"Added {_describe(item)}. It isn't in the catalog, so I filed it under Other."
-        )
+        result.message = f"Added {_describe(item)} to your list."
 
 
 def _handle_remove(parsed, result: CommandResponse) -> None:

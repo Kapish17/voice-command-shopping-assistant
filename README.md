@@ -88,7 +88,10 @@ target for the microphone.
 - Add, remove and update items by voice or by hand
 - Quantities with units — "Add 2 bottles of water", "Buy 5 oranges"
 - Automatic categorisation (Dairy, Produce, Bakery, Beverages, Snacks,
-  Personal Care, Household); anything off-catalog is filed under "Other"
+  Personal Care, Household) from the catalog entry
+- A voice or typed command can only add products the shop stocks: "Add caviar"
+  is refused with "Caviar is not available in our shop", and the list is left
+  untouched. Fuzzy matching still applies, so "Add bananna" adds Bananas
 - Mark items as bought; completed items feed purchase history
 
 **Smart suggestions**
@@ -296,6 +299,9 @@ no test dependencies are added to the project):
 - **Browser:** five end-to-end suites (~100 assertions) driving real Chromium with
   a stubbed speech recogniser, plus a frontend audit covering the voice state
   machine, microphone lifecycle, network failures, accessibility and 390 px layout
+- **Catalog-only adds:** ~79 assertions — unknown products in English and Hindi,
+  with and without a quantity, checked down to the database rows, alongside the
+  fuzzy matches and ASR aliases that must keep working
 - Verified against the pinned dependency versions in `requirements.txt`, and
   against the production build served by FastAPI on a single origin
 

@@ -197,11 +197,15 @@ def get_shopping_list() -> List[ShoppingListItem]:
     return [_row_to_item(row) for row in rows]
 
 
-def add_item(payload: ShoppingListItemCreate) -> ShoppingListItem:
+def add_item(payload: ShoppingListItemCreate, catalog_only: bool = False) -> ShoppingListItem:
     """Add an item by product id or by name.
 
     If an identical uncompleted item (same name and unit) is already on the
     list, its quantity is increased instead of creating a duplicate row.
+
+    With `catalog_only` the name must resolve to a catalog product: nothing is
+    inserted for an unknown product. Voice and typed commands use this, so a
+    request for something the shop does not stock never reaches the list.
     """
     if payload.product_id is None and not (payload.name or "").strip():
         raise ServiceError("Provide either a product_id or an item name")
@@ -217,6 +221,13 @@ def add_item(payload: ShoppingListItemCreate) -> ShoppingListItem:
                 raise ServiceError(f"Product {payload.product_id} not found", status_code=404)
         elif payload.name:
             product_row = _find_product_by_name(connection, payload.name.strip())
+
+        if product_row is None and catalog_only:
+            requested = (payload.name or "").strip()
+            raise ServiceError(
+                f"{requested.title() or 'That product'} is not available in our shop.",
+                status_code=404,
+            )
 
         if product_row is not None:
             name = product_row["name"]
